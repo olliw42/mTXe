@@ -1,4 +1,4 @@
-local widgetName = "mTX MavTelem Widget Status Page"
+local widgetName = "mTX MavTelem Status"
 ----------------------------------------------------------------------
 -- Copyright (c) OlliW @ www.olliw.eu
 -- GPL3
@@ -10,7 +10,7 @@ local widgetName = "mTX MavTelem Widget Status Page"
 
 
 local VERSION = {
-    script = '2026-09-27.00', -- add a '.01' if needed for the day
+    script = '2026-10-12.00', -- add a '.01' if needed for the day
 }
 
 
