@@ -4,8 +4,8 @@
 
 The mTX project
 - adds bi-directional, native MAVLink support to the EdgeTx firmware
-- runs on EdgeTx radios with a color screen and a F4 or - better - a H7 processor
-- is a fork of EdgeTx 2.12.4
+- runs on EdgeTx radios with a color screen and a F4 or - better - H7 processor
+- is a fork of EdgeTx 2.12.5
 - cooperates with the [mLRS](https://github.com/olliw42/mLRS) serial link and radio control system
 
 ## Installation
