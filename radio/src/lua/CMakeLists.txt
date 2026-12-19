@@ -25,6 +25,7 @@ set(SRC ${SRC}
   lua/api_model.cpp
   lua/api_filesystem.cpp
   lua/lua_event.cpp
+  lua/api_mtx.cpp # //OW==========
 )
 
 if(GUI_DIR STREQUAL colorlcd)
