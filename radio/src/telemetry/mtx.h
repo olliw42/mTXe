@@ -4,19 +4,6 @@
 
 #pragma once
 
-/*
-telemetry/crossfire.cpp
-void processCrossfireTelemetryFrame(uint8_t module, uint8_t* rxBuffer, uint8_t rxBufferCount)
--> fill inputFifo
-
-pulses/crossfire.cpp
-static void setupPulsesCrossfire(uint8_t module, uint8_t*& p_buf, uint8_t endpoint, int16_t* channels, uint8_t nChannels)
-*/
-
-
-#define MTX_USE_MB_ENVELOPE  1
-
-
 
 #if defined(CROSSFIRE)
 
@@ -138,15 +125,19 @@ class DynamicFifo
 };
 
 
-#define TELEMETRY_MAVLINK_INPUT_FIFO_SIZE   4*512 // maybe not enough when direct path to MPmQGC exists
-#define TELEMETRY_MAVLINK_OUTPUT_FIFO_SIZE  4*512 // probably more than enough
-
-#define TELEMETRY_MAVLINK_MSG_REGISTRY_SIZE  32
+#define MAVLINK_MSG_REGISTRY_SIZE  32
 
 
-class MavlinkTelemetryBuffer {
+enum CrsfMbEnevelopeProtocol {
+    CRSF_MBENVELOPE_PROTOCOL_UNKNOWN = 0,
+    CRSF_MBENVELOPE_PROTOCOL_MAVLINK,
+    CRSF_MBENVELOPE_PROTOCOL_MSP,
+};
+
+
+class CrsfMbEnvelopeBuffer {
   public:
-    // mimic destination of outputTelemetryBuffe, is that needed??
+    // mimic destination of outputTelemetryBuffer, is that needed??
     void setDestination(uint8_t _destination)
     {
         destination = _destination;
@@ -160,49 +151,57 @@ class MavlinkTelemetryBuffer {
     uint8_t destination = TELEMETRY_ENDPOINT_NONE;
 
     //-- stats
-    uint32_t rx_packets_cnt = 0;
-    uint32_t rx_bytes_cnt = 0;
 
     uint32_t rx_frame_len_error = 0;
     uint32_t rx_payload_len_error = 0;
     uint32_t rx_data_len_error = 0;
-
+    uint32_t rx_protocol_error = 0;
     uint32_t rx_packets_missed = 0;
-    uint8_t rx_seq_last = 0;
-    bool rx_seq_valid = false;
+
+    uint32_t rx_packets_cnt = 0;
+    uint32_t rx_bytes_cnt = 0;
+
+    uint8_t rx_seq_last = UINT8_MAX; // unknown
+    uint8_t rx_protocol_last = UINT8_MAX; // unknown
+    uint8_t rx_first_last = UINT8_MAX; // unknown
 
     //-- the buffers
-//	Fifo<uint8_t, TELEMETRY_MAVLINK_INPUT_FIFO_SIZE> inputFifo;
-//  Fifo<uint8_t, TELEMETRY_MAVLINK_OUTPUT_FIFO_SIZE> outputFifo;
 
-    ~MavlinkTelemetryBuffer() { delete inputFifoPtr; delete outputFifoPtr; }
+    ~CrsfMbEnvelopeBuffer() { delete inputFifoPtr; delete outputFifoPtr; }
+
     DynamicFifo<uint8_t>* inputFifoPtr = nullptr;
     DynamicFifo<uint8_t>* outputFifoPtr = nullptr;
+
     uint32_t rx_fifo_size = 0;
     uint32_t tx_fifo_size = 0;
 
     uint32_t outputFifoSize(void) { return (outputFifoPtr) ? outputFifoPtr->size() : 0; }
 
-    bool Init(uint32_t _rx_fifo_size, uint32_t _tx_fifo_size);
+    //-- envelope stuff
+
+    uint8_t protocol = UINT8_MAX; // unknown, not set
+
+    //-- MAVLink
+
+    bool InitMavlink(uint32_t _rx_fifo_size, uint32_t _tx_fifo_size);
 
     // msg id registration
     uint8_t rx_msg_cnt = 0;
-    uint32_t rx_msg[TELEMETRY_MAVLINK_MSG_REGISTRY_SIZE] = {};
+    uint32_t rx_msg[MAVLINK_MSG_REGISTRY_SIZE] = {};
 
-    bool RegisterMessage(uint32_t _msg_id);
-    bool AcceptMessage(uint32_t _msg_id);
+    bool RegisterMavlinkMessage(uint32_t _msg_id);
+    bool AcceptMavlinkMessage(uint32_t _msg_id);
 };
 
-extern MavlinkTelemetryBuffer mavlinkTelemetryBuffer;
+extern CrsfMbEnvelopeBuffer crsfMbEnvelopeBuffer;
 
 
-bool processCrossfireMavlinkEnvelopeFrame(uint8_t* rxBuffer, uint8_t rxBufferCount);
+// called in telemetry/crossfire.cpp  processCrossfireTelemetryFrame()
 bool processCrossfireMbEnvelopeFrame(uint8_t* rxBuffer, uint8_t rxBufferCount);
 
-
-uint8_t createCrossfireMavlinkEnvelopeFrame(uint8_t* frame);
-uint8_t createCrossfireMbEnvelopeFrame(uint8_t* frame);
+// called in pulses/crossfire.cpp  setupPulsesCrossfire()
 int8_t selectCrossfireTask(bool do1, bool do2, bool do3);
+uint8_t createCrossfireMbEnvelopeFrame(uint8_t* frame);
 
 
 #endif
