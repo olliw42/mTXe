@@ -10,7 +10,7 @@ local widgetName = "mTX MavTelem Status"
 
 
 local VERSION = {
-    script = '2026-10-12.00', -- add a '.01' if needed for the day
+    script = '2026-12-19.00', -- add a '.01' if needed for the day
 }
 
 
@@ -138,7 +138,7 @@ local function drawIt(widget, event)
     
     -- Top status bar
     lcd.setColor(CUSTOM_COLOR, ui.COLOR_BLACK)
-    ui.drawFilledRectangle(0, 0, ui.LCD_W, 19, CUSTOM_COLOR)
+    ui.drawFilledRectangle(0, 0, ui.unScaleX(LCD_W)+2, 19, CUSTOM_COLOR)
     tmainscreen.DrawTopBar(mavsdk)
     
     -- Status text area

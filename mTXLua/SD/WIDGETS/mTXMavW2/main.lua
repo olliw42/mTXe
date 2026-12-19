@@ -1,16 +1,16 @@
-local widgetName = "mTX MavTelem Widget Status Page"
+local widgetName = "mTX MavTelem Status"
 ----------------------------------------------------------------------
 -- Copyright (c) OlliW @ www.olliw.eu
 -- GPL3
 -- https://www.gnu.org/licenses/gpl-3.0.de.html
 ----------------------------------------------------------------------
--- mTX Lua Widget script, Status Pane
+-- mTX Lua Widget script, Status Page
 ----------------------------------------------------------------------
--- copy script to SCRIPTS\WIDGETS\mTXMavW folder on EdgeTx SD card
+-- copy script to SCRIPTS\WIDGETS\mTXMavW2 folder on EdgeTx SD card
 
 
 local VERSION = {
-    script = '2026-09-27.00', -- add a '.01' if needed for the day
+    script = '2026-12-19.00', -- add a '.01' if needed for the day
 }
 
 
@@ -138,7 +138,7 @@ local function drawIt(widget, event)
     
     -- Top status bar
     lcd.setColor(CUSTOM_COLOR, ui.COLOR_BLACK)
-    ui.drawFilledRectangle(0, 0, ui.LCD_W, 19, CUSTOM_COLOR)
+    ui.drawFilledRectangle(0, 0, ui.unScaleX(LCD_W)+2, 19, CUSTOM_COLOR)
     tmainscreen.DrawTopBar(mavsdk)
     
     -- Status text area

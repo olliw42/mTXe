@@ -10,7 +10,7 @@ local widgetName = "mTX MavTelem Main"
 
 
 local VERSION = {
-    script = '2026-10-12.00', -- add a '.01' if needed for the day
+    script = '2026-12-19.00', -- add a '.01' if needed for the day
 }
 
 

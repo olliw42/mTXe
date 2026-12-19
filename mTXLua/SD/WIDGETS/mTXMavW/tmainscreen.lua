@@ -18,13 +18,11 @@ function tmainscreen.DrawBackground()
     lcd.setColor(CUSTOM_COLOR, ui.COLOR_BACKGROUND)
     lcd.clear(CUSTOM_COLOR)
 
+    lcd.setColor(CUSTOM_COLOR, ui.COLOR_BLACK)
     -- Top status bar
-    lcd.setColor(CUSTOM_COLOR, ui.COLOR_BLACK)
-    ui.drawFilledRectangle(0, 0, LCD_W, 19, CUSTOM_COLOR)
-
+    ui.drawFilledRectangle(0, 0, ui.unScaleX(LCD_W)+2, 19, CUSTOM_COLOR)
     -- Bottom status area
-    lcd.setColor(CUSTOM_COLOR, ui.COLOR_BLACK)
-    ui.drawFilledRectangle(0, 200, LCD_W, LCD_H - 200, CUSTOM_COLOR)
+    ui.drawFilledRectangle(0, 200, ui.unScaleX(LCD_W)+2, ui.unScaleY(LCD_H) - 200 + 2, CUSTOM_COLOR)
 end
 
 

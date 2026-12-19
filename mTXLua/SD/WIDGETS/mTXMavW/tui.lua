@@ -51,6 +51,9 @@ if LCD_W >= 800 and LCD_H >= 480 then
     scaleY = 1.74 --LCD_H / 272
     txtDY  = 5
     ui.XXL = XXLSIZE
+elseif LCD_W <= 320 and LCD_H <= 240 then
+    scaleX = 0.665 --LCD_W / 480
+    scaleY = 0.88 --LCD_H / 272
 end
 
 
@@ -58,6 +61,14 @@ local function sr(r)
     return r * 0.5*(scaleX + scaleY)
 end
 
+
+function ui.unScaleX(x)
+    return x / scaleX
+end    
+
+function ui.unScaleY(y)
+    return y / scaleY
+end    
 
 function ui.drawNumber(x, y, number, flags)
     lcd.drawNumber(x * scaleX, y * scaleY + txtDY, number, flags)
