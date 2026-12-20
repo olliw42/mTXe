@@ -5,7 +5,7 @@
 The mTX project
 - adds bi-directional, native MAVLink support to the EdgeTx firmware
 - runs on EdgeTx radios with a color screen and a F4 or - better - H7 processor
-- is a fork of EdgeTx 2.12.5
+- is a fork of EdgeTx
 - cooperates with the [mLRS](https://github.com/olliw42/mLRS) serial link and radio control system
 
 ## Installation
@@ -13,7 +13,7 @@ The mTX project
 Installation largely follows the installation of EdgeTx. It involves three steps:
 
 1. Flash the mTX firmware binary appropriate for your radio to the radio. You can follow the standard EdgeTx descriptions, except that you choose a different binary file. For radios with H7 processors the most convenient method for flashing is the "bootloader" method.
-2. Copy the mTXMavW Lua widget script(s) to the radio's SD card. 
+2. Copy the content of the folder mTXLua/SD to your radio's SD card. 
 3. Install the widget(s) as usually. Use App mode.
 
 ## Acknowledgements
