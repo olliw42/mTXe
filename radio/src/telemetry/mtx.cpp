@@ -177,9 +177,11 @@ bool processCrsfMbEnvelopeFrame(uint8_t* rxBuffer, uint8_t rxBufferCount)
     }
 
     uint8_t protocol = (rxBuffer[4] >> 4) & 0x07; // check protocol
-    if (protocol != crsfMbEnvelopeBuffer.protocol && protocol != CRSF_MBENVELOPE_PROTOCOL_UNKNOWN) { // for the moment be gentle
+    if (crsfMbEnvelopeBuffer.inputFifoPtr && // only check if InitMavlink() called
+        protocol != CRSF_MBENVELOPE_PROTOCOL_UNKNOWN && // for the moment be gentle
+        protocol != crsfMbEnvelopeBuffer.protocol) {
         crsfMbEnvelopeBuffer.rx_protocol_error++;
-//xx        return false; don't check for the moment
+        return false;
     }
 
     uint8_t seq = rxBuffer[4] & 0x0F; // check sequence
@@ -204,6 +206,7 @@ bool processCrsfMbEnvelopeFrame(uint8_t* rxBuffer, uint8_t rxBufferCount)
         }
     }
 
+    // for the moment just forward it to usb
     if (crsfMbEnvelopeBuffer.usbRxFifoPtr) {
         crsfMbEnvelopeSendBuffer(&rxBuffer[6], rxBuffer[5]);
         crsfMbEnvelopeBuffer.rx_data_len_error += rxBuffer[5];
@@ -259,6 +262,7 @@ CrsfTask selectCrsfTask(bool do1, bool do2, bool do3)
 const uint8_t weight[3] = {8, 1, 1};
 static uint8_t waited[3] = {0, 0, 0};
 
+    // give lua priority over usb
     if (crsfMbEnvelopeBuffer.outputFifoPtr) {
         do1 = do1 && crsfMbEnvelopeBuffer.outputSize() > 0;
     } else
@@ -283,7 +287,7 @@ static uint8_t waited[3] = {0, 0, 0};
         if (i != selected) { waited[i] += weight[i]; }
     }
 
-    // normalize&sanitize such that lowest waited is 0 and none is > 128
+    // normalize & sanitize such that lowest waited is 0 and none is > 128
     uint8_t lowest_wait = 255;
     for (int i = 0; i < 3; i++) {
        if (waited[i] < lowest_wait) { lowest_wait = waited[i]; }
