@@ -198,12 +198,7 @@ class CrsfMbEnvelopeBuffer {
 
     ~CrsfMbEnvelopeBuffer() { delete inputFifoPtr; delete outputFifoPtr; }
 
-    enum FifoAllocatee {
-        ALLOCATEE_NONE = 0,
-        ALLOCATEE_LUA,
-        ALLOCATEE_VCP,
-    };
-    FifoAllocatee fifoAllocatee = ALLOCATEE_NONE;
+    DynamicFifo<uint8_t>* usbRxFifoPtr = nullptr;
 
     DynamicFifo<uint8_t>* inputFifoPtr = nullptr;
     DynamicFifo<uint8_t>* outputFifoPtr = nullptr;
@@ -221,22 +216,20 @@ class CrsfMbEnvelopeBuffer {
     bool outputHasSpace(uint32_t n) { return 0; }
     void outputPush(uint8_t d) {}
 #else
-    bool inputEnabled() { return (inputFifoPtr && fifoAllocatee == ALLOCATEE_LUA); }
+    bool inputEnabled() { return (inputFifoPtr); }
     uint32_t inputSize() { return (inputFifoPtr) ? inputFifoPtr->size() : 0; }
     bool inputPop(uint8_t& b) { return  (inputFifoPtr) ? inputFifoPtr->pop(b) : false; }
     void inputClear() { if (inputFifoPtr) inputFifoPtr->clear(); }
 
-    bool outputEnabled() { return (outputFifoPtr && fifoAllocatee == ALLOCATEE_LUA); }
+    bool outputEnabled() { return (outputFifoPtr); }
     bool outputHasSpace(uint32_t n) { return (outputFifoPtr) ? outputFifoPtr->hasSpace(n) : 0; }
     void outputPush(uint8_t d) { if (outputFifoPtr) outputFifoPtr->push(d); }
 #endif
 
     // used by crsf task scheduler
-    uint32_t outputSize(void) { return (outputFifoPtr) ? outputFifoPtr->size() : 0; }
-
-    //-- USB
-
-    bool InitUsb();
+    uint32_t outputSize(void) {
+        return (outputFifoPtr) ? outputFifoPtr->size() : 0;
+    }
 
     //-- envelope stuff
 

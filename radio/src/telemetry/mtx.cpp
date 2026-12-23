@@ -28,7 +28,10 @@ void crsfMbEnvelopeSetSerialDriver(void* ctx, const etx_serial_driver_t* drv)
 {
     crsfMbEnvelopeSerialDrv = nullptr;
 
-    if (!crsfMbEnvelopeBuffer.InitUsb()) return; // Houston, something is wrong
+    if (!crsfMbEnvelopeBuffer.usbRxFifoPtr) {
+        crsfMbEnvelopeBuffer.usbRxFifoPtr = new DynamicFifo<uint8_t>(2048); // MissionPlanner is rude
+        if (!crsfMbEnvelopeBuffer.usbRxFifoPtr) return; // Houston, allocation failed
+    }
 
     crsfMbEnvelopeSerialCtx = ctx;
     crsfMbEnvelopeSerialDrv = drv;
@@ -40,12 +43,10 @@ void crsfMbEnvelopeSetSerialDriver(void* ctx, const etx_serial_driver_t* drv)
 
 void crsfMbEnvelopeReceiveSerialDataCb(uint8_t* buf, uint32_t len)
 {
-    if (crsfMbEnvelopeBuffer.fifoAllocatee != CrsfMbEnvelopeBuffer::ALLOCATEE_VCP) return;
-
-    if (!crsfMbEnvelopeBuffer.outputFifoPtr) return;
+    if (!crsfMbEnvelopeBuffer.usbRxFifoPtr) return;
 
     while (len--) {
-        crsfMbEnvelopeBuffer.outputFifoPtr->push(*buf++);
+        crsfMbEnvelopeBuffer.usbRxFifoPtr->push(*buf++);
     }
 }
 
@@ -78,41 +79,14 @@ void crsfMbEnvelopeWakeup()
 CrsfMbEnvelopeBuffer crsfMbEnvelopeBuffer;
 
 
-bool CrsfMbEnvelopeBuffer::InitUsb()
-{
-    if (fifoAllocatee != ALLOCATEE_NONE) return true; // already used, no need to allocate
-
-    if (outputFifoPtr) return false; // Houston, something is wrong, is already allocated but shouldn't
-
-    outputFifoPtr = new DynamicFifo<uint8_t>(2048); // _tx_fifo_size - MissionPlanner is rude
-
-    if (!outputFifoPtr) return false; // Houston, something is wrong, allocation failed
-
-    tx_fifo_size = 2048;
-
-    fifoAllocatee = ALLOCATEE_VCP;
-
-    return true;
-}
-
-
 bool CrsfMbEnvelopeBuffer::InitMavlink(uint32_t _rx_fifo_size, uint32_t _tx_fifo_size)
 {
     rx_msg_cnt = 0;
 
-    if (fifoAllocatee == ALLOCATEE_LUA &&
-        inputFifoPtr && (rx_fifo_size == _rx_fifo_size) &&
+    if (inputFifoPtr && (rx_fifo_size == _rx_fifo_size) &&
         outputFifoPtr && (tx_fifo_size == _tx_fifo_size) &&
         protocol == CRSF_MBENVELOPE_PROTOCOL_MAVLINK) { // no changes, so accept
         return true;
-    }
-
-    if (fifoAllocatee == ALLOCATEE_LUA) return false; // allowed to only be called once
-
-    if (fifoAllocatee == ALLOCATEE_VCP) { // if outputFifoPtr used before by USB, then re-allocate
-        // de-allocate
-        if (outputFifoPtr) delete outputFifoPtr;
-        outputFifoPtr = nullptr;
     }
 
     // sanitize, sizes must be 2^N
@@ -132,7 +106,6 @@ bool CrsfMbEnvelopeBuffer::InitMavlink(uint32_t _rx_fifo_size, uint32_t _tx_fifo
         if (inputFifoPtr) delete inputFifoPtr;
         if (outputFifoPtr) delete outputFifoPtr;
         inputFifoPtr = outputFifoPtr = nullptr;
-        fifoAllocatee = ALLOCATEE_NONE;
         return false;
     }
 
@@ -140,8 +113,6 @@ bool CrsfMbEnvelopeBuffer::InitMavlink(uint32_t _rx_fifo_size, uint32_t _tx_fifo
     tx_fifo_size = _tx_fifo_size;
 
     protocol = CRSF_MBENVELOPE_PROTOCOL_MAVLINK;
-
-    fifoAllocatee = ALLOCATEE_LUA;
 
     return true;
 }
@@ -176,13 +147,11 @@ bool CrsfMbEnvelopeBuffer::AcceptMavlinkMessage(uint32_t _msg_id)
 }
 
 
-//-- receiving
+//-- receiving from Tx module
 
 bool processCrsfMbEnvelopeFrame(uint8_t* rxBuffer, uint8_t rxBufferCount)
 {
-    if (crsfMbEnvelopeBuffer.fifoAllocatee == CrsfMbEnvelopeBuffer::ALLOCATEE_NONE) return false; // no one is yet doing it
-
-    if (!crsfMbEnvelopeBuffer.inputFifoPtr) return false; // Houston, we have a problem, shoudo not happen
+    if (!crsfMbEnvelopeBuffer.inputFifoPtr && !crsfMbEnvelopeBuffer.usbRxFifoPtr) return false; // no one wants it
 
     // rxBuffer[0]: address = 0xEA (that's what mLRS is using)
     // rxBuffer[1]: len -> uint8_t crsfPayloadLen
@@ -228,28 +197,38 @@ bool processCrsfMbEnvelopeFrame(uint8_t* rxBuffer, uint8_t rxBufferCount)
 
     crsfMbEnvelopeBuffer.rx_packets_cnt++;
 
-    if (crsfMbEnvelopeBuffer.fifoAllocatee == CrsfMbEnvelopeBuffer::ALLOCATEE_LUA) {
+    if (crsfMbEnvelopeBuffer.inputFifoPtr) {
         for (uint16_t i = 0; i < rxBuffer[5]; i++) {
             crsfMbEnvelopeBuffer.inputFifoPtr->push(rxBuffer[6 + i]);
             crsfMbEnvelopeBuffer.rx_bytes_cnt++;
         }
     }
 
-    // for the  moment always send on usb
-    crsfMbEnvelopeSendBuffer(&rxBuffer[6], rxBuffer[5]);
-    crsfMbEnvelopeBuffer.rx_data_len_error += rxBuffer[5];
+    if (crsfMbEnvelopeBuffer.usbRxFifoPtr) {
+        crsfMbEnvelopeSendBuffer(&rxBuffer[6], rxBuffer[5]);
+        crsfMbEnvelopeBuffer.rx_data_len_error += rxBuffer[5];
+    }
 
     return true;
 }
 
 
-//-- transmitting
+//-- transmitting to Tx module
 
 uint8_t createCrsfMbEnvelopeFrame(uint8_t* frame)
 {
-    if (!crsfMbEnvelopeBuffer.outputFifoPtr) return 0; // hm, doesn't do the correct thing, scheduler should not let happen though
+    // give lua priority over usb
+    DynamicFifo<uint8_t>* fifo;
+    if (crsfMbEnvelopeBuffer.outputFifoPtr) {
+        fifo = crsfMbEnvelopeBuffer.outputFifoPtr;
+    } else
+    if (crsfMbEnvelopeBuffer.usbRxFifoPtr) {
+        fifo = crsfMbEnvelopeBuffer.usbRxFifoPtr;
+    } else {
+        return 0; // hm, doesn't do the correct thing, scheduler should not let happen though
+    }
 
-    int len = crsfMbEnvelopeBuffer.outputFifoPtr->size();
+    int len = fifo->size();
     if (len > 30) len = 30; // MAVLink envelope can only hold 58 bytes max, EdgeTx crashes with 58, 30 is ok
 
     uint8_t* buf = frame;
@@ -265,7 +244,7 @@ uint8_t createCrsfMbEnvelopeFrame(uint8_t* frame)
 
     uint8_t data = 0;
     for (int i = 0; i < len; i++) {
-        crsfMbEnvelopeBuffer.outputFifoPtr->pop(data);
+        fifo->pop(data);
         *buf++ = data;
     }
 
@@ -280,8 +259,13 @@ CrsfTask selectCrsfTask(bool do1, bool do2, bool do3)
 const uint8_t weight[3] = {8, 1, 1};
 static uint8_t waited[3] = {0, 0, 0};
 
-    if (!crsfMbEnvelopeBuffer.outputFifoPtr) { // resume normal operation, don't do 0
-        return (do2) ? CRSF_TASK_OUTPUT_TELEMTRY_BUFFER : CRSF_TASK_DEFAULT;
+    if (crsfMbEnvelopeBuffer.outputFifoPtr) {
+        do1 = do1 && crsfMbEnvelopeBuffer.outputSize() > 0;
+    } else
+    if (crsfMbEnvelopeBuffer.usbRxFifoPtr) {
+        do1 = crsfMbEnvelopeBuffer.usbRxFifoPtr->size() > 0;
+    } else{
+        return (do2) ? CRSF_TASK_OUTPUT_TELEMTRY_BUFFER : CRSF_TASK_DEFAULT;  // resume normal operation, don't do 0
     }
 
     bool ready[3] = { do1, do2, do3 };

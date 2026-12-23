@@ -155,7 +155,7 @@ static void setupPulsesCrossfire(uint8_t module, uint8_t*& p_buf,
 //  if (outputTelemetryBuffer.destination == endpoint) {
   crsfMbEnvelopeWakeup();
   CrsfTask sel = selectCrsfTask(
-      /*crsfMbEnvelopeBuffer.destination == endpoint &&*/ crsfMbEnvelopeBuffer.outputSize() > 0,
+      crsfMbEnvelopeBuffer.destination == endpoint,
       outputTelemetryBuffer.destination == endpoint,
       true // doing that is always desired
   );
