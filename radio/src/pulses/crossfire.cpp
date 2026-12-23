@@ -153,27 +153,22 @@ static void setupPulsesCrossfire(uint8_t module, uint8_t*& p_buf,
 #if defined(LUA)
 //OW============
 //  if (outputTelemetryBuffer.destination == endpoint) {
-//    auto len = outputTelemetryBuffer.size;
-//    memcpy(p_buf, outputTelemetryBuffer.data, len);
-//    outputTelemetryBuffer.reset();
-//    p_buf += len;
-//  } else
-  int8_t sel = selectCrossfireTask(
+  int8_t sel = selectCrsfTask(
       crsfMbEnvelopeBuffer.destination == endpoint && crsfMbEnvelopeBuffer.outputFifoSize() > 0,
       outputTelemetryBuffer.destination == endpoint,
       true // doing that is always desired
   );
 
   if (sel == 0) {
-    p_buf += createCrossfireMbEnvelopeFrame(p_buf);
+    p_buf += createCrsfMbEnvelopeFrame(p_buf);
   } else
   if (sel == 1) {
+//OWEND=========
     auto len = outputTelemetryBuffer.size;
     memcpy(p_buf, outputTelemetryBuffer.data, len);
     outputTelemetryBuffer.reset();
     p_buf += len;
   } else
-//OWEND=========
 #endif
   {
     //

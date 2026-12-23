@@ -514,7 +514,7 @@ size_t frameLen = 0;
 // false: not enough space in output FIFO, or incorrect parameter(s)
 static int luaMavlinkPush(lua_State* L)
 {
-    if (!crsfMbEnvelopeBuffer.outputFifoPtr) { // outputFifoPtr not available
+    if (!crsfMbEnvelopeBuffer.outputEnabled()) { // outputFifoPtr not available
         lua_pushnil(L);
         return 1;
     }
@@ -546,22 +546,22 @@ static int luaMavlinkPush(lua_State* L)
     size_t len;
     if (nargs == 5) {
         uint8_t data[300];
-        if (!_mavlink_encode_frame(L, data, &len) || !crsfMbEnvelopeBuffer.outputFifoPtr->hasSpace(len)) {
+        if (!_mavlink_encode_frame(L, data, &len) || !crsfMbEnvelopeBuffer.outputHasSpace(len)) {
             lua_pushboolean(L, false);
             return 1;
         }
         for (size_t i = 0; i < len; i++) {
-            crsfMbEnvelopeBuffer.outputFifoPtr->push(data[i]);
+            crsfMbEnvelopeBuffer.outputPush(data[i]);
         }
     } else {
         const uint8_t* data = (const uint8_t*)luaL_checklstring(L, 1, &len);
-    if (!crsfMbEnvelopeBuffer.outputFifoPtr->hasSpace(len)) {
-        lua_pushboolean(L, false);
-        return 1;
-      }
-      for (size_t i = 0; i < len; i++) {
-          crsfMbEnvelopeBuffer.outputFifoPtr->push(data[i]);
-      }
+        if (!crsfMbEnvelopeBuffer.outputHasSpace(len)) {
+            lua_pushboolean(L, false);
+            return 1;
+        }
+        for (size_t i = 0; i < len; i++) {
+            crsfMbEnvelopeBuffer.outputPush(data[i]);
+        }
     }
 
     crsfMbEnvelopeBuffer.setDestination(internal ? 0 : TELEMETRY_ENDPOINT_SPORT);
@@ -639,7 +639,7 @@ uint8_t data = 0;
 
 static int luaMavlinkPushPacket(lua_State* L)
 {
-    if (!crsfMbEnvelopeBuffer.outputFifoPtr) { // outputFifoPtr not available
+    if (!crsfMbEnvelopeBuffer.outputEnabled()) { // outputFifoPtr not available
         lua_pushnil(L);
         return 1;
     }
@@ -657,13 +657,13 @@ static int luaMavlinkPushPacket(lua_State* L)
     }
     luaL_checktype(L, 1, LUA_TTABLE);
     int length = luaL_len(L, 1);
-    if (!crsfMbEnvelopeBuffer.outputFifoPtr->hasSpace(length)) {
+    if (!crsfMbEnvelopeBuffer.outputHasSpace(length)) {
         lua_pushboolean(L, false);
         return 1;
     }
     for (int i = 0; i < length; i++) {
         lua_rawgeti(L, 1, i + 1);
-        crsfMbEnvelopeBuffer.outputFifoPtr->push(luaL_checkinteger(L, -1));
+        crsfMbEnvelopeBuffer.outputPush(luaL_checkinteger(L, -1));
         // lua_pop(L, 1); // needed or not? advised to use but not necessary ??
     }
     crsfMbEnvelopeBuffer.setDestination(internal ? 0 : TELEMETRY_ENDPOINT_SPORT);

@@ -177,6 +177,11 @@ class CrsfMbEnvelopeBuffer {
 
     uint32_t outputFifoSize(void) { return (outputFifoPtr) ? outputFifoPtr->size() : 0; }
 
+    bool outputEnabled() { return false; } //return (outputFifoPtr); }
+    bool outputHasSpace(uint32_t n) { return 0; } //return (outputFifoPtr) ? outputFifoPtr->hasSpace(n) : 0; }
+    void outputPush(uint8_t d) { } //if (outputFifoPtr) outputFifoPtr->push(d); }
+
+
     //-- envelope stuff
 
     uint8_t protocol = UINT8_MAX; // unknown, not set
@@ -197,11 +202,11 @@ extern CrsfMbEnvelopeBuffer crsfMbEnvelopeBuffer;
 
 
 // called in telemetry/crossfire.cpp  processCrossfireTelemetryFrame()
-bool processCrossfireMbEnvelopeFrame(uint8_t* rxBuffer, uint8_t rxBufferCount);
+bool processCrsfMbEnvelopeFrame(uint8_t* rxBuffer, uint8_t rxBufferCount);
 
 // called in pulses/crossfire.cpp  setupPulsesCrossfire()
-int8_t selectCrossfireTask(bool do1, bool do2, bool do3);
-uint8_t createCrossfireMbEnvelopeFrame(uint8_t* frame);
+int8_t selectCrsfTask(bool do1, bool do2, bool do3);
+uint8_t createCrsfMbEnvelopeFrame(uint8_t* frame);
 
 
 #endif

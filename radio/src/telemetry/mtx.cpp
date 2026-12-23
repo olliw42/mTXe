@@ -86,7 +86,7 @@ bool CrsfMbEnvelopeBuffer::AcceptMavlinkMessage(uint32_t _msg_id)
 
 //-- receiving
 
-bool processCrossfireMbEnvelopeFrame(uint8_t* rxBuffer, uint8_t rxBufferCount)
+bool processCrsfMbEnvelopeFrame(uint8_t* rxBuffer, uint8_t rxBufferCount)
 {
     if (!crsfMbEnvelopeBuffer.inputFifoPtr) return false;
 
@@ -144,7 +144,7 @@ bool processCrossfireMbEnvelopeFrame(uint8_t* rxBuffer, uint8_t rxBufferCount)
 
 //-- transmitting
 
-uint8_t createCrossfireMbEnvelopeFrame(uint8_t* frame)
+uint8_t createCrsfMbEnvelopeFrame(uint8_t* frame)
 {
     if (!crsfMbEnvelopeBuffer.outputFifoPtr) return 0;
 
@@ -174,7 +174,7 @@ uint8_t createCrossfireMbEnvelopeFrame(uint8_t* frame)
 
 
 // simple "largest accumulated wait" scheduler
-int8_t selectCrossfireTask(bool do1, bool do2, bool do3)
+int8_t selectCrsfTask(bool do1, bool do2, bool do3)
 {
 const uint8_t weight[3] = {8, 1, 1};
 static uint8_t waited[3] = {0, 0, 0};
