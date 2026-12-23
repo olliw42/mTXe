@@ -174,10 +174,14 @@ uint8_t createCrsfMbEnvelopeFrame(uint8_t* frame)
 
 
 // simple "largest accumulated wait" scheduler
-int8_t selectCrsfTask(bool do1, bool do2, bool do3)
+CrsfTask selectCrsfTask(bool do1, bool do2, bool do3)
 {
 const uint8_t weight[3] = {8, 1, 1};
 static uint8_t waited[3] = {0, 0, 0};
+
+    if (!crsfMbEnvelopeBuffer.outputFifoPtr) { // resume normal operation, don't do 0
+        return (do2) ? CRSF_TASK_OUTPUT_TELEMTRY_BUFFER : CRSF_TASK_DEFAULT;
+    }
 
     bool ready[3] = { do1, do2, do3 };
     int8_t selected = -1;
@@ -204,7 +208,7 @@ static uint8_t waited[3] = {0, 0, 0};
         if (waited[i] > 128) { waited[i] = 128; } // ensure it doesn't run out of bounds
     }
 
-    return selected;
+    return (CrsfTask)selected;
 }
 
 

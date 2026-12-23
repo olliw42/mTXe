@@ -8,6 +8,9 @@
 #if defined(CROSSFIRE)
 
 
+// Note: One can't do auto fifo = new Fifo<uint8_t, size>(); with variable size-
+// It works with auto fifo = new Fifo<uint8_t, FIFO_SIZE>(); but not with a run time variable.
+// Hence this DynamicFifo is needed.
 // usage:
 //   DynamicFifo<uint8_t> fifo(128);
 //   DynamicFifo<uint8_t>* fifo = nullptr;
@@ -175,12 +178,18 @@ class CrsfMbEnvelopeBuffer {
     uint32_t rx_fifo_size = 0;
     uint32_t tx_fifo_size = 0;
 
-    uint32_t outputFifoSize(void) { return (outputFifoPtr) ? outputFifoPtr->size() : 0; }
+    // used in lua api
+    bool inputEnabled() { return (inputFifoPtr); }
+    uint32_t inputSize() { return (inputFifoPtr) ? inputFifoPtr->size() : 0; }
+    bool inputPop(uint8_t& b) { return (inputFifoPtr) ? inputFifoPtr->pop(b) : false; }
+    void inputClear() { if (inputFifoPtr) inputFifoPtr->clear(); }
 
     bool outputEnabled() { return false; } //return (outputFifoPtr); }
     bool outputHasSpace(uint32_t n) { return 0; } //return (outputFifoPtr) ? outputFifoPtr->hasSpace(n) : 0; }
     void outputPush(uint8_t d) { } //if (outputFifoPtr) outputFifoPtr->push(d); }
 
+    // used by crsf task scheduler
+    uint32_t outputSize(void) { return (outputFifoPtr) ? outputFifoPtr->size() : 0; }
 
     //-- envelope stuff
 
@@ -205,7 +214,14 @@ extern CrsfMbEnvelopeBuffer crsfMbEnvelopeBuffer;
 bool processCrsfMbEnvelopeFrame(uint8_t* rxBuffer, uint8_t rxBufferCount);
 
 // called in pulses/crossfire.cpp  setupPulsesCrossfire()
-int8_t selectCrsfTask(bool do1, bool do2, bool do3);
+enum CrsfTask {
+    CRSF_TASK_CREATE_MBENVELOPE = 0,
+    CRSF_TASK_OUTPUT_TELEMTRY_BUFFER,
+    CRSF_TASK_DEFAULT,
+};
+
+CrsfTask selectCrsfTask(bool do1, bool do2, bool do3);
+
 uint8_t createCrsfMbEnvelopeFrame(uint8_t* frame);
 
 

@@ -250,14 +250,14 @@ uint8_t c = 0;
 static fmav_message_t msg = {};
 static fmav_status_t status = {};
 
-    if (!crsfMbEnvelopeBuffer.inputFifoPtr) { // inputFifoFifo not available
+    if (!crsfMbEnvelopeBuffer.inputEnabled()) { // inputFifoFifo not available
         lua_pushnil(L);
         return 1;
     }
 
-    int available = crsfMbEnvelopeBuffer.inputFifoPtr->size();
+    int available = crsfMbEnvelopeBuffer.inputSize();
     for (int i = 1; i <= available; i++) {
-        crsfMbEnvelopeBuffer.inputFifoPtr->pop(c);
+        crsfMbEnvelopeBuffer.inputPop(c);
 
         // can return RESULT_NONE, RESULT_HAS_HEADER, RESULT_MSGID_UNKNOWN, RESULT_CRC_ERROR, RESULT_OK
         int8_t res = fmav_parse_to_msg(&msg, &status, c);
@@ -602,7 +602,7 @@ static int luaMavlinkResetStats(lua_State* L)
     crsfMbEnvelopeBuffer.rx_payload_len_error = 0;
     crsfMbEnvelopeBuffer.rx_data_len_error = 0;
     crsfMbEnvelopeBuffer.rx_packets_missed = 0;
-    if (crsfMbEnvelopeBuffer.inputFifoPtr) crsfMbEnvelopeBuffer.inputFifoPtr->clear();
+    crsfMbEnvelopeBuffer.inputClear();
     return 0;
 }
 
@@ -615,17 +615,17 @@ static int luaMavlinkPopPacket(lua_State * L)
 {
 uint8_t data = 0;
 
-    if (!crsfMbEnvelopeBuffer.inputFifoPtr) { // inputFifoFifo not available
+    if (!crsfMbEnvelopeBuffer.inputEnabled()) { // inputFifoFifo not available
         lua_pushnil(L);
         return 1;
     }
 
-    int length = crsfMbEnvelopeBuffer.inputFifoPtr->size();
+    int length = crsfMbEnvelopeBuffer.inputSize();
     if (length > 286) length = 286; // don't let it become too large
     if (length > 0) {
         lua_newtable(L);
         for (int i = 1; i <= length; i++) {
-            crsfMbEnvelopeBuffer.inputFifoPtr->pop(data);
+            crsfMbEnvelopeBuffer.inputPop(data);
             lua_pushinteger(L, i);
             lua_pushinteger(L, data);
             lua_settable(L, -3); // lua_pushinteger(L, data); lua_rawseti(L, -2, i); instead ??
