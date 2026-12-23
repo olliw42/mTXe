@@ -8,7 +8,7 @@
 #if defined(CROSSFIRE)
 
 //#include "edgetx.h"
-
+#include "hal/usb_driver.h"
 
 
 // CrsfMbEnvelope serial port
@@ -26,12 +26,7 @@ void (*cliReceiveCallBack)(uint8_t* buf, uint32_t len) = nullptr;
 // CLI send call back
 static void (*cliSendCb)(void*, uint8_t) = nullptr;
 static void* cliSendCtx = nullptr;
-
-
-
 */
-
-
 
 
 // Note: One can't do auto fifo = new Fifo<uint8_t, size>(); with variable size-
@@ -206,16 +201,10 @@ class CrsfMbEnvelopeBuffer {
     uint32_t rx_fifo_size = 0;
     uint32_t tx_fifo_size = 0;
 
+    bool doMavlink() { return (inputFifoPtr && outputFifoPtr); }
+    bool doVcp() { return (usbRxFifoPtr && usbPluggedInVCPMode()); }
+
     // used in lua api
-#if 0
-    bool inputEnabled() { return false; }
-    uint32_t inputSize() { return 0; }
-    bool inputPop(uint8_t& b) { return false; }
-    void inputClear() {}
-    bool outputEnabled() { return false; }
-    bool outputHasSpace(uint32_t n) { return 0; }
-    void outputPush(uint8_t d) {}
-#else
     bool inputEnabled() { return (inputFifoPtr); }
     uint32_t inputSize() { return (inputFifoPtr) ? inputFifoPtr->size() : 0; }
     bool inputPop(uint8_t& b) { return  (inputFifoPtr) ? inputFifoPtr->pop(b) : false; }
@@ -224,12 +213,6 @@ class CrsfMbEnvelopeBuffer {
     bool outputEnabled() { return (outputFifoPtr); }
     bool outputHasSpace(uint32_t n) { return (outputFifoPtr) ? outputFifoPtr->hasSpace(n) : 0; }
     void outputPush(uint8_t d) { if (outputFifoPtr) outputFifoPtr->push(d); }
-#endif
-
-    // used by crsf task scheduler
-    uint32_t outputSize(void) {
-        return (outputFifoPtr) ? outputFifoPtr->size() : 0;
-    }
 
     //-- envelope stuff
 
