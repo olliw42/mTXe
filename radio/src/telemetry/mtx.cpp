@@ -11,21 +11,109 @@
 
 #if defined(CROSSFIRE)
 
+//============================================================
+//==
+//============================================================
+
+// for usb look for: static const etx_serial_driver_t usbSerialDriver;
+
+
+static const etx_serial_driver_t* crsfMbEnvelopeSerialDrv = nullptr;
+static void* crsfMbEnvelopeSerialCtx = nullptr;
+
+void crsfMbEnvelopeReceiveSerialDataCb(uint8_t* buf, uint32_t len);
+
+
+void crsfMbEnvelopeSetSerialDriver(void* ctx, const etx_serial_driver_t* drv)
+{
+    crsfMbEnvelopeSerialDrv = nullptr;
+
+    if (!crsfMbEnvelopeBuffer.InitUsb()) return; // Houston, something is wrong
+
+    crsfMbEnvelopeSerialCtx = ctx;
+    crsfMbEnvelopeSerialDrv = drv;
+
+    auto _setRxCb = drv->setReceiveCb;
+    if (_setRxCb) _setRxCb(ctx, crsfMbEnvelopeReceiveSerialDataCb);
+}
+
+
+void crsfMbEnvelopeReceiveSerialDataCb(uint8_t* buf, uint32_t len)
+{
+    if (crsfMbEnvelopeBuffer.fifoAllocatee != CrsfMbEnvelopeBuffer::ALLOCATEE_VCP) return;
+
+    if (!crsfMbEnvelopeBuffer.outputFifoPtr) return;
+
+    while (len--) {
+        crsfMbEnvelopeBuffer.outputFifoPtr->push(*buf++);
+    }
+}
+
+
+void crsfMbEnvelopeSendBuffer(const uint8_t* buf, uint32_t len)
+{
+    if (!crsfMbEnvelopeSerialDrv) return;
+
+    // usb driver doesn't implement sendBuffer, so work around
+
+    auto _sendByte = crsfMbEnvelopeSerialDrv->sendByte;
+    if (!_sendByte) return;
+
+    while (len--) {
+        _sendByte(crsfMbEnvelopeSerialCtx, *buf++);
+    }
+}
+
+
+void crsfMbEnvelopeWakeup()
+{
+}
+
+
+
+//============================================================
+//==
+//============================================================
 
 CrsfMbEnvelopeBuffer crsfMbEnvelopeBuffer;
+
+
+bool CrsfMbEnvelopeBuffer::InitUsb()
+{
+    if (fifoAllocatee != ALLOCATEE_NONE) return true; // already used, no need to allocate
+
+    if (outputFifoPtr) return false; // Houston, something is wrong, is already allocated but shouldn't
+
+    outputFifoPtr = new DynamicFifo<uint8_t>(2048); // _tx_fifo_size - MissionPlanner is rude
+
+    if (!outputFifoPtr) return false; // Houston, something is wrong, allocation failed
+
+    tx_fifo_size = 2048;
+
+    fifoAllocatee = ALLOCATEE_VCP;
+
+    return true;
+}
 
 
 bool CrsfMbEnvelopeBuffer::InitMavlink(uint32_t _rx_fifo_size, uint32_t _tx_fifo_size)
 {
     rx_msg_cnt = 0;
 
-    if (inputFifoPtr && (rx_fifo_size == _rx_fifo_size) &&
+    if (fifoAllocatee == ALLOCATEE_LUA &&
+        inputFifoPtr && (rx_fifo_size == _rx_fifo_size) &&
         outputFifoPtr && (tx_fifo_size == _tx_fifo_size) &&
         protocol == CRSF_MBENVELOPE_PROTOCOL_MAVLINK) { // no changes, so accept
         return true;
     }
 
-    if (inputFifoPtr || outputFifoPtr) return false; // allowed to only be called once
+    if (fifoAllocatee == ALLOCATEE_LUA) return false; // allowed to only be called once
+
+    if (fifoAllocatee == ALLOCATEE_VCP) { // if outputFifoPtr used before by USB, then re-allocate
+        // de-allocate
+        if (outputFifoPtr) delete outputFifoPtr;
+        outputFifoPtr = nullptr;
+    }
 
     // sanitize, sizes must be 2^N
     if (_rx_fifo_size == 0 || (_rx_fifo_size & (_rx_fifo_size - 1)) != 0) {
@@ -39,10 +127,12 @@ bool CrsfMbEnvelopeBuffer::InitMavlink(uint32_t _rx_fifo_size, uint32_t _tx_fifo
     inputFifoPtr = new DynamicFifo<uint8_t>(_rx_fifo_size);
     outputFifoPtr = new DynamicFifo<uint8_t>(_tx_fifo_size);
 
+    // check if successful
     if (!inputFifoPtr || !outputFifoPtr) {
         if (inputFifoPtr) delete inputFifoPtr;
         if (outputFifoPtr) delete outputFifoPtr;
         inputFifoPtr = outputFifoPtr = nullptr;
+        fifoAllocatee = ALLOCATEE_NONE;
         return false;
     }
 
@@ -50,6 +140,8 @@ bool CrsfMbEnvelopeBuffer::InitMavlink(uint32_t _rx_fifo_size, uint32_t _tx_fifo
     tx_fifo_size = _tx_fifo_size;
 
     protocol = CRSF_MBENVELOPE_PROTOCOL_MAVLINK;
+
+    fifoAllocatee = ALLOCATEE_LUA;
 
     return true;
 }
@@ -88,7 +180,9 @@ bool CrsfMbEnvelopeBuffer::AcceptMavlinkMessage(uint32_t _msg_id)
 
 bool processCrsfMbEnvelopeFrame(uint8_t* rxBuffer, uint8_t rxBufferCount)
 {
-    if (!crsfMbEnvelopeBuffer.inputFifoPtr) return false;
+    if (crsfMbEnvelopeBuffer.fifoAllocatee == CrsfMbEnvelopeBuffer::ALLOCATEE_NONE) return false; // no one is yet doing it
+
+    if (!crsfMbEnvelopeBuffer.inputFifoPtr) return false; // Houston, we have a problem, shoudo not happen
 
     // rxBuffer[0]: address = 0xEA (that's what mLRS is using)
     // rxBuffer[1]: len -> uint8_t crsfPayloadLen
@@ -116,7 +210,7 @@ bool processCrsfMbEnvelopeFrame(uint8_t* rxBuffer, uint8_t rxBufferCount)
     uint8_t protocol = (rxBuffer[4] >> 4) & 0x07; // check protocol
     if (protocol != crsfMbEnvelopeBuffer.protocol && protocol != CRSF_MBENVELOPE_PROTOCOL_UNKNOWN) { // for the moment be gentle
         crsfMbEnvelopeBuffer.rx_protocol_error++;
-        return false;
+//xx        return false; don't check for the moment
     }
 
     uint8_t seq = rxBuffer[4] & 0x0F; // check sequence
@@ -133,10 +227,17 @@ bool processCrsfMbEnvelopeFrame(uint8_t* rxBuffer, uint8_t rxBufferCount)
     crsfMbEnvelopeBuffer.rx_first_last = (rxBuffer[4] >> 7) & 0x01;
 
     crsfMbEnvelopeBuffer.rx_packets_cnt++;
-    for (uint16_t i = 0; i < rxBuffer[5]; i++) {
-        crsfMbEnvelopeBuffer.inputFifoPtr->push(rxBuffer[6 + i]);
-        crsfMbEnvelopeBuffer.rx_bytes_cnt++;
+
+    if (crsfMbEnvelopeBuffer.fifoAllocatee == CrsfMbEnvelopeBuffer::ALLOCATEE_LUA) {
+        for (uint16_t i = 0; i < rxBuffer[5]; i++) {
+            crsfMbEnvelopeBuffer.inputFifoPtr->push(rxBuffer[6 + i]);
+            crsfMbEnvelopeBuffer.rx_bytes_cnt++;
+        }
     }
+
+    // for the  moment always send on usb
+    crsfMbEnvelopeSendBuffer(&rxBuffer[6], rxBuffer[5]);
+    crsfMbEnvelopeBuffer.rx_data_len_error += rxBuffer[5];
 
     return true;
 }
@@ -146,7 +247,7 @@ bool processCrsfMbEnvelopeFrame(uint8_t* rxBuffer, uint8_t rxBufferCount)
 
 uint8_t createCrsfMbEnvelopeFrame(uint8_t* frame)
 {
-    if (!crsfMbEnvelopeBuffer.outputFifoPtr) return 0;
+    if (!crsfMbEnvelopeBuffer.outputFifoPtr) return 0; // hm, doesn't do the correct thing, scheduler should not let happen though
 
     int len = crsfMbEnvelopeBuffer.outputFifoPtr->size();
     if (len > 30) len = 30; // MAVLink envelope can only hold 58 bytes max, EdgeTx crashes with 58, 30 is ok

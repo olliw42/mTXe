@@ -279,6 +279,12 @@ static void serialSetCallBacks(int mode, void* ctx, const etx_serial_port_t* por
     break;
 #endif
 
+//OW
+  case UART_MODE_CRSF_MBENVELEOPE:
+    crsfMbEnvelopeSetSerialDriver(ctx, drv);
+    break;
+//OWEND
+
 #endif
   }
 }
@@ -353,6 +359,15 @@ static void serialSetupPort(int mode, etx_serial_init& params)
     params.direction = ETX_Dir_TX_RX;
     break;
 #endif
+
+//OW
+  case UART_MODE_CRSF_MBENVELEOPE:
+    params.baudrate = 115200;
+    params.encoding = ETX_Encoding_8N1;
+    params.direction = ETX_Dir_TX_RX;
+    params.polarity = ETX_Pol_Normal;
+    break;
+//OWEND
 
 #endif // BOOT
   }

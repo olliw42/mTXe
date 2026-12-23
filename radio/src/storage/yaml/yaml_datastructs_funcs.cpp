@@ -2596,6 +2596,9 @@ static const struct YamlIdStr enum_UartModes[] = {
   {  UART_MODE_DEBUG, "DEBUG"  },
   {  UART_MODE_SPACEMOUSE, "SPACEMOUSE"  },
   {  UART_MODE_EXT_MODULE, "EXT_MODULE"  },
+//OW
+  {  UART_MODE_CRSF_MBENVELEOPE, "CRSF_ENV"  },
+//OWEND
   {  0, NULL  }
 };
 

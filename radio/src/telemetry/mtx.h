@@ -7,6 +7,32 @@
 
 #if defined(CROSSFIRE)
 
+//#include "edgetx.h"
+
+
+
+// CrsfMbEnvelope serial port
+void crsfMbEnvelopeSetSerialDriver(void* ctx, const etx_serial_driver_t* drv);
+void crsfMbEnvelopeWakeup();
+
+/* see
+void gpsWakeup() called in void perMain() called in void menusTask()
+
+void spacemouseWakeup() called per timer
+
+cli: uses
+// CLI receive call back
+void (*cliReceiveCallBack)(uint8_t* buf, uint32_t len) = nullptr;
+// CLI send call back
+static void (*cliSendCb)(void*, uint8_t) = nullptr;
+static void* cliSendCtx = nullptr;
+
+
+
+*/
+
+
+
 
 // Note: One can't do auto fifo = new Fifo<uint8_t, size>(); with variable size-
 // It works with auto fifo = new Fifo<uint8_t, FIFO_SIZE>(); but not with a run time variable.
@@ -172,6 +198,13 @@ class CrsfMbEnvelopeBuffer {
 
     ~CrsfMbEnvelopeBuffer() { delete inputFifoPtr; delete outputFifoPtr; }
 
+    enum FifoAllocatee {
+        ALLOCATEE_NONE = 0,
+        ALLOCATEE_LUA,
+        ALLOCATEE_VCP,
+    };
+    FifoAllocatee fifoAllocatee = ALLOCATEE_NONE;
+
     DynamicFifo<uint8_t>* inputFifoPtr = nullptr;
     DynamicFifo<uint8_t>* outputFifoPtr = nullptr;
 
@@ -179,17 +212,31 @@ class CrsfMbEnvelopeBuffer {
     uint32_t tx_fifo_size = 0;
 
     // used in lua api
-    bool inputEnabled() { return (inputFifoPtr); }
+#if 0
+    bool inputEnabled() { return false; }
+    uint32_t inputSize() { return 0; }
+    bool inputPop(uint8_t& b) { return false; }
+    void inputClear() {}
+    bool outputEnabled() { return false; }
+    bool outputHasSpace(uint32_t n) { return 0; }
+    void outputPush(uint8_t d) {}
+#else
+    bool inputEnabled() { return (inputFifoPtr && fifoAllocatee == ALLOCATEE_LUA); }
     uint32_t inputSize() { return (inputFifoPtr) ? inputFifoPtr->size() : 0; }
-    bool inputPop(uint8_t& b) { return (inputFifoPtr) ? inputFifoPtr->pop(b) : false; }
+    bool inputPop(uint8_t& b) { return  (inputFifoPtr) ? inputFifoPtr->pop(b) : false; }
     void inputClear() { if (inputFifoPtr) inputFifoPtr->clear(); }
 
-    bool outputEnabled() { return false; } //return (outputFifoPtr); }
-    bool outputHasSpace(uint32_t n) { return 0; } //return (outputFifoPtr) ? outputFifoPtr->hasSpace(n) : 0; }
-    void outputPush(uint8_t d) { } //if (outputFifoPtr) outputFifoPtr->push(d); }
+    bool outputEnabled() { return (outputFifoPtr && fifoAllocatee == ALLOCATEE_LUA); }
+    bool outputHasSpace(uint32_t n) { return (outputFifoPtr) ? outputFifoPtr->hasSpace(n) : 0; }
+    void outputPush(uint8_t d) { if (outputFifoPtr) outputFifoPtr->push(d); }
+#endif
 
     // used by crsf task scheduler
     uint32_t outputSize(void) { return (outputFifoPtr) ? outputFifoPtr->size() : 0; }
+
+    //-- USB
+
+    bool InitUsb();
 
     //-- envelope stuff
 

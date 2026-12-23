@@ -153,6 +153,7 @@ static void setupPulsesCrossfire(uint8_t module, uint8_t*& p_buf,
 #if defined(LUA)
 //OW============
 //  if (outputTelemetryBuffer.destination == endpoint) {
+  crsfMbEnvelopeWakeup();
   CrsfTask sel = selectCrsfTask(
       /*crsfMbEnvelopeBuffer.destination == endpoint &&*/ crsfMbEnvelopeBuffer.outputSize() > 0,
       outputTelemetryBuffer.destination == endpoint,
