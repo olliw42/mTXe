@@ -149,7 +149,9 @@ class DynamicFifo
 };
 
 
-#define MAVLINK_MSG_REGISTRY_SIZE  32
+#define CRSF_MBENVELOPE_USB_RX_FIFO_SIZE  2048 // MissionPlanner is rude
+#define CRSF_MBENVELOPE_LUA_FIFO_MAX_SIZE  4086
+#define CRSF_MBENVELOPE_MAVLINK_MSG_REGISTRY_SIZE  32
 
 
 enum CrsfMbEnevelopeProtocol {
@@ -194,6 +196,7 @@ class CrsfMbEnvelopeBuffer {
     ~CrsfMbEnvelopeBuffer() { delete inputFifoPtr; delete outputFifoPtr; }
 
     DynamicFifo<uint8_t>* usbRxFifoPtr = nullptr;
+    //Fifo<uint8_t, CRSF_MBENVELOPE_USB_RX_FIFO_SIZE>* usbRxFifoPtr = nullptr;
 
     DynamicFifo<uint8_t>* inputFifoPtr = nullptr;
     DynamicFifo<uint8_t>* outputFifoPtr = nullptr;
@@ -201,7 +204,7 @@ class CrsfMbEnvelopeBuffer {
     uint32_t rx_fifo_size = 0;
     uint32_t tx_fifo_size = 0;
 
-    bool doMavlink() { return (inputFifoPtr && outputFifoPtr); }
+    bool doLua() { return (inputFifoPtr && outputFifoPtr); }
     bool doVcp() { return (usbRxFifoPtr && usbPluggedInVCPMode()); }
 
     // used in lua api
@@ -224,7 +227,7 @@ class CrsfMbEnvelopeBuffer {
 
     // msg id registration
     uint8_t rx_msg_cnt = 0;
-    uint32_t rx_msg[MAVLINK_MSG_REGISTRY_SIZE] = {};
+    uint32_t rx_msg[CRSF_MBENVELOPE_MAVLINK_MSG_REGISTRY_SIZE] = {};
 
     bool RegisterMavlinkMessage(uint32_t _msg_id);
     bool AcceptMavlinkMessage(uint32_t _msg_id);
@@ -235,6 +238,7 @@ extern CrsfMbEnvelopeBuffer crsfMbEnvelopeBuffer;
 
 // called in telemetry/crossfire.cpp  processCrossfireTelemetryFrame()
 bool processCrsfMbEnvelopeFrame(uint8_t* rxBuffer, uint8_t rxBufferCount);
+
 
 // called in pulses/crossfire.cpp  setupPulsesCrossfire()
 enum CrsfTask {
