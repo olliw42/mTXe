@@ -94,10 +94,32 @@ void openUsbMenu()
     setSelectedUsbMode(USB_MASS_STORAGE_MODE);
   });
 #if defined(USB_SERIAL)
-  _usbMenu->addLine(STR_USB_SERIAL, [] {
-    TRACE("USB serial");
+//OW
+//  _usbMenu->addLine(STR_USB_SERIAL, [] {
+//    TRACE("USB serial");
+//    setSelectedUsbMode(USB_SERIAL_MODE);
+//  });
+  #define STR_USB_SERIAL_CLI "USB CLI (VCP)"
+  #define STR_USB_SERIAL_CRSF_MBENV "USB Crsf Env (VCP)"
+
+  if (serialGetMode(SP_VCP) == UART_MODE_CRSF_MBENVELEOPE) {
+    _usbMenu->addLine(STR_USB_SERIAL_CLI, [] {
+      TRACE("USB serial cli");
+      serialSetMode(SP_VCP, UART_MODE_CLI);
+      setSelectedUsbMode(USB_SERIAL_MODE);
+    });
+  } else {
+    _usbMenu->addLine(STR_USB_SERIAL, [] {
+      TRACE("USB serial");
+      setSelectedUsbMode(USB_SERIAL_MODE);
+    });
+  }
+  _usbMenu->addLine(STR_USB_SERIAL_CRSF_MBENV, [] {
+    TRACE("USB serial crsf mbenv");
+    serialSetMode(SP_VCP, UART_MODE_CRSF_MBENVELEOPE);
     setSelectedUsbMode(USB_SERIAL_MODE);
   });
+//OWEND
 #endif
 }
 
