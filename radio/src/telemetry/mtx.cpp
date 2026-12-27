@@ -86,7 +86,10 @@ bool CrsfMbEnvelopeBuffer::InitMavlink(uint32_t _rx_fifo_size, uint32_t _tx_fifo
 {
     rx_msg_cnt = 0;
 
+    if (_rx_fifo_size < CRSF_MBENVELOPE_LUA_FIFO_MIN_SIZE) _rx_fifo_size = CRSF_MBENVELOPE_LUA_FIFO_MIN_SIZE;
     if (_rx_fifo_size > CRSF_MBENVELOPE_LUA_FIFO_MAX_SIZE) _rx_fifo_size = CRSF_MBENVELOPE_LUA_FIFO_MAX_SIZE;
+
+    if (_tx_fifo_size < CRSF_MBENVELOPE_LUA_FIFO_MIN_SIZE) _tx_fifo_size = CRSF_MBENVELOPE_LUA_FIFO_MIN_SIZE;
     if (_tx_fifo_size > CRSF_MBENVELOPE_LUA_FIFO_MAX_SIZE) _tx_fifo_size = CRSF_MBENVELOPE_LUA_FIFO_MAX_SIZE;
 
     if (inputFifoPtr && (rx_fifo_size == _rx_fifo_size) &&

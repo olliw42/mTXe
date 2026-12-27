@@ -9,11 +9,8 @@
 
 //#include "edgetx.h"
 #include "hal/usb_driver.h"
+#include "dyn_fifo.h"
 
-
-// CrsfMbEnvelope serial port
-void crsfMbEnvelopeSetSerialDriver(void* ctx, const etx_serial_driver_t* drv);
-void crsfMbEnvelopeWakeup();
 
 /* see
 void gpsWakeup() called in void perMain() called in void menusTask()
@@ -29,128 +26,20 @@ static void* cliSendCtx = nullptr;
 */
 
 
-// Note: One can't do auto fifo = new Fifo<uint8_t, size>(); with variable size-
-// It works with auto fifo = new Fifo<uint8_t, FIFO_SIZE>(); but not with a run time variable.
-// Hence this DynamicFifo is needed.
-// usage:
-//   DynamicFifo<uint8_t> fifo(128);
-//   DynamicFifo<uint8_t>* fifo = nullptr;
-//   fifo = new DynamicFifo<uint8_t>(128);
-// created with help by free ChatGPT
+// CrsfMbEnvelope serial port
 
-template <class T>
-class DynamicFifo
-{
-  public:
+void crsfMbEnvelopeSetSerialDriver(void* ctx, const etx_serial_driver_t* drv);
 
-    explicit DynamicFifo(uint32_t size):
-        fifo(nullptr),
-        N(size),
-        widx(0),
-        ridx(0)
-    {
-        if (N > 1 && !(N & (N - 1))) {
-            fifo = new T[N];
-        }
-        else {
-            N = 0;
-        }
-    }
+void crsfMbEnvelopeWakeup();
 
-    ~DynamicFifo()
-    {
-        delete[] fifo;
-    }
 
-    // do not allow copying and moving
-    DynamicFifo(const DynamicFifo&) = delete;
-    DynamicFifo& operator=(const DynamicFifo&) = delete;
-    DynamicFifo(DynamicFifo&&) = delete;
-    DynamicFifo& operator=(DynamicFifo&&) = delete;
-
-    void clear()
-    {
-        widx = ridx = 0;
-    }
-
-    void push(T element)
-    {
-        uint32_t next = nextIndex(widx);
-        if (next != ridx) {
-            fifo[widx] = element;
-            widx = next;
-        }
-    }
-
-    void skip()
-    {
-        ridx = nextIndex(ridx);
-    }
-
-    bool pop(T & element)
-    {
-      if (isEmpty()) {
-          return false;
-      }
-      else {
-          element = fifo[ridx];
-          ridx = nextIndex(ridx);
-          return true;
-      }
-    }
-
-    bool isEmpty() const
-    {
-        return (ridx == widx);
-    }
-
-    bool isFull() const
-    {
-        uint32_t next = nextIndex(widx);
-        return (next == ridx);
-    }
-
-    uint32_t size() const
-    {
-        return (N + widx - ridx) & (N - 1);
-    }
-
-    bool hasSpace(uint32_t n) const
-    {
-        return (N > (size() + n));
-    }
-
-    bool probe(T & element) const
-    {
-        if (isEmpty()) {
-            return false;
-        }
-        else {
-            element = fifo[ridx];
-            return true;
-        }
-    }
-
-    T * buffer()
-    {
-        return fifo;
-    }
-
-  protected:
-    T * fifo;
-    uint32_t N;
-    volatile uint32_t widx;
-    volatile uint32_t ridx;
-
-    inline uint32_t nextIndex(uint32_t idx) const
-    {
-        return (idx + 1) & (N - 1);
-    }
-};
-
+// CrsfMbEnvelopeBuffer class
 
 #define CRSF_MBENVELOPE_USB_RX_FIFO_SIZE  2048 // MissionPlanner is rude
+
+#define CRSF_MBENVELOPE_LUA_FIFO_MIN_SIZE  512
 #define CRSF_MBENVELOPE_LUA_FIFO_MAX_SIZE  4086
+
 #define CRSF_MBENVELOPE_MAVLINK_MSG_REGISTRY_SIZE  32
 
 
@@ -191,9 +80,13 @@ class CrsfMbEnvelopeBuffer {
     uint8_t rx_protocol_last = UINT8_MAX; // unknown
     uint8_t rx_first_last = UINT8_MAX; // unknown
 
-    //-- the buffers
+    //-- The buffers
 
-    ~CrsfMbEnvelopeBuffer() { delete inputFifoPtr; delete outputFifoPtr; }
+    ~CrsfMbEnvelopeBuffer() {
+        if (usbRxFifoPtr) delete usbRxFifoPtr;
+        if (inputFifoPtr) delete inputFifoPtr;
+        if (outputFifoPtr) delete outputFifoPtr;
+    }
 
     DynamicFifo<uint8_t>* usbRxFifoPtr = nullptr;
     //Fifo<uint8_t, CRSF_MBENVELOPE_USB_RX_FIFO_SIZE>* usbRxFifoPtr = nullptr;
@@ -208,6 +101,7 @@ class CrsfMbEnvelopeBuffer {
     bool doVcp() { return (usbRxFifoPtr && usbPluggedInVCPMode()); }
 
     // used in lua api
+
     bool inputEnabled() { return (inputFifoPtr); }
     uint32_t inputSize() { return (inputFifoPtr) ? inputFifoPtr->size() : 0; }
     bool inputPop(uint8_t& b) { return  (inputFifoPtr) ? inputFifoPtr->pop(b) : false; }
@@ -217,7 +111,7 @@ class CrsfMbEnvelopeBuffer {
     bool outputHasSpace(uint32_t n) { return (outputFifoPtr) ? outputFifoPtr->hasSpace(n) : 0; }
     void outputPush(uint8_t d) { if (outputFifoPtr) outputFifoPtr->push(d); }
 
-    //-- envelope stuff
+    //-- Envelope stuff
 
     uint8_t protocol = UINT8_MAX; // unknown, not set
 
@@ -226,6 +120,7 @@ class CrsfMbEnvelopeBuffer {
     bool InitMavlink(uint32_t _rx_fifo_size, uint32_t _tx_fifo_size);
 
     // msg id registration
+
     uint8_t rx_msg_cnt = 0;
     uint32_t rx_msg[CRSF_MBENVELOPE_MAVLINK_MSG_REGISTRY_SIZE] = {};
 
