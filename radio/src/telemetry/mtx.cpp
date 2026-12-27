@@ -31,10 +31,10 @@ void crsfMbEnvelopeSetSerialDriver(void* ctx, const etx_serial_driver_t* drv)
 
     if (!drv) return;
 
-    if (!crsfMbEnvelopeBuffer.usbRxFifoPtr) {
-        crsfMbEnvelopeBuffer.usbRxFifoPtr = new DynamicFifo<uint8_t>(CRSF_MBENVELOPE_USB_RX_FIFO_SIZE);
-        //crsfMbEnvelopeBuffer.usbRxFifoPtr = new Fifo<uint8_t,  // MissionPlanner is rude>;
-        if (!crsfMbEnvelopeBuffer.usbRxFifoPtr) return; // Houston, allocation failed
+    if (!crsfMbEnvelope.usbInFifoPtr) {
+        crsfMbEnvelope.usbInFifoPtr = new DynamicFifo<uint8_t>(CRSF_MBENVELOPE_USB_RX_FIFO_SIZE);
+        //crsfMbEnvelope.usbInFifoPtr = new Fifo<uint8_t,  // MissionPlanner is rude>;
+        if (!crsfMbEnvelope.usbInFifoPtr) return; // Houston, allocation failed
     }
 
     crsfMbEnvelopeSerialCtx = ctx;
@@ -47,10 +47,10 @@ void crsfMbEnvelopeSetSerialDriver(void* ctx, const etx_serial_driver_t* drv)
 
 void crsfMbEnvelopeReceiveSerialDataCb(uint8_t* buf, uint32_t len)
 {
-    if (!crsfMbEnvelopeBuffer.usbRxFifoPtr) return;
+    if (!crsfMbEnvelope.usbInFifoPtr) return;
 
     while (len--) {
-        crsfMbEnvelopeBuffer.usbRxFifoPtr->push(*buf++);
+        crsfMbEnvelope.usbInFifoPtr->push(*buf++);
     }
 }
 
@@ -79,10 +79,10 @@ void crsfMbEnvelopeWakeup()
 //==
 //============================================================
 
-CrsfMbEnvelopeBuffer crsfMbEnvelopeBuffer;
+CrsfMbEnvelope crsfMbEnvelope;
 
 
-bool CrsfMbEnvelopeBuffer::InitMavlink(uint32_t _rx_fifo_size, uint32_t _tx_fifo_size)
+bool CrsfMbEnvelope::InitMavlink(uint32_t _rx_fifo_size, uint32_t _tx_fifo_size)
 {
     rx_msg_cnt = 0;
 
@@ -92,8 +92,8 @@ bool CrsfMbEnvelopeBuffer::InitMavlink(uint32_t _rx_fifo_size, uint32_t _tx_fifo
     if (_tx_fifo_size < CRSF_MBENVELOPE_LUA_FIFO_MIN_SIZE) _tx_fifo_size = CRSF_MBENVELOPE_LUA_FIFO_MIN_SIZE;
     if (_tx_fifo_size > CRSF_MBENVELOPE_LUA_FIFO_MAX_SIZE) _tx_fifo_size = CRSF_MBENVELOPE_LUA_FIFO_MAX_SIZE;
 
-    if (inputFifoPtr && (rx_fifo_size == _rx_fifo_size) &&
-        outputFifoPtr && (tx_fifo_size == _tx_fifo_size) &&
+    if (crsfInFifoPtr && (rx_fifo_size == _rx_fifo_size) &&
+        crsfOutFifoPtr && (tx_fifo_size == _tx_fifo_size) &&
         protocol == CRSF_MBENVELOPE_PROTOCOL_MAVLINK) { // no changes, so accept
         return true;
     }
@@ -107,14 +107,14 @@ bool CrsfMbEnvelopeBuffer::InitMavlink(uint32_t _rx_fifo_size, uint32_t _tx_fifo
     }
 
     // allocate
-    inputFifoPtr = new DynamicFifo<uint8_t>(_rx_fifo_size);
-    outputFifoPtr = new DynamicFifo<uint8_t>(_tx_fifo_size);
+    crsfInFifoPtr = new DynamicFifo<uint8_t>(_rx_fifo_size);
+    crsfOutFifoPtr = new DynamicFifo<uint8_t>(_tx_fifo_size);
 
     // check if successful
-    if (!inputFifoPtr || !outputFifoPtr) {
-        if (inputFifoPtr) delete inputFifoPtr;
-        if (outputFifoPtr) delete outputFifoPtr;
-        inputFifoPtr = outputFifoPtr = nullptr;
+    if (!crsfInFifoPtr || !crsfOutFifoPtr) {
+        if (crsfInFifoPtr) delete crsfInFifoPtr;
+        if (crsfOutFifoPtr) delete crsfOutFifoPtr;
+        crsfInFifoPtr = crsfOutFifoPtr = nullptr;
         return false;
     }
 
@@ -127,7 +127,7 @@ bool CrsfMbEnvelopeBuffer::InitMavlink(uint32_t _rx_fifo_size, uint32_t _tx_fifo
 }
 
 
-bool CrsfMbEnvelopeBuffer::RegisterMavlinkMessage(uint32_t _msg_id)
+bool CrsfMbEnvelope::RegisterMavlinkMessage(uint32_t _msg_id)
 {
     if (_msg_id == 0) return true; // HEARTBEATs do not need to be registered
 
@@ -144,7 +144,7 @@ bool CrsfMbEnvelopeBuffer::RegisterMavlinkMessage(uint32_t _msg_id)
 }
 
 
-bool CrsfMbEnvelopeBuffer::AcceptMavlinkMessage(uint32_t _msg_id)
+bool CrsfMbEnvelope::AcceptMavlinkMessage(uint32_t _msg_id)
 {
     if (_msg_id == 0) return true; // HEARTBEATs are always registered
 
@@ -158,9 +158,9 @@ bool CrsfMbEnvelopeBuffer::AcceptMavlinkMessage(uint32_t _msg_id)
 
 //-- receiving from Tx module
 
-bool processCrsfMbEnvelopeFrame(uint8_t* rxBuffer, uint8_t rxBufferCount)
+bool CrsfMbEnvelope::processFrame(uint8_t* rxBuffer, uint8_t rxBufferCount)
 {
-    if (!crsfMbEnvelopeBuffer.doLua() && !crsfMbEnvelopeBuffer.doVcp()) return false; // no one wants it
+    if (!doLua() && !doVcp()) return false; // no one wants it
 
     // rxBuffer[0]: address = 0xEA (that's what mLRS is using)
     // rxBuffer[1]: len -> uint8_t crsfPayloadLen
@@ -173,52 +173,52 @@ bool processCrsfMbEnvelopeFrame(uint8_t* rxBuffer, uint8_t rxBufferCount)
     // rxBuffer[6]: payload -> data[57]
 
     if (rxBuffer[1] + 2 > rxBufferCount) { // Huston
-        crsfMbEnvelopeBuffer.rx_frame_len_error++;
+        rx_frame_len_error++;
         return false;
     }
     if (rxBuffer[5] + 3 + 2 != rxBuffer[1]) { // check if crsfPayloadLen matches data_size
-        crsfMbEnvelopeBuffer.rx_payload_len_error++;
+        rx_payload_len_error++;
         return false;
     }
     if (rxBuffer[5] > 57) { // check data_size
-        crsfMbEnvelopeBuffer.rx_data_len_error++;
+        rx_data_len_error++;
         return false;
     }
 
-    uint8_t protocol = (rxBuffer[4] >> 4) & 0x07; // check protocol
-    if (crsfMbEnvelopeBuffer.doLua() && // only check if InitMavlink() called
-        protocol != CRSF_MBENVELOPE_PROTOCOL_UNKNOWN && // for the moment be gentle
-        protocol != crsfMbEnvelopeBuffer.protocol) {
-        crsfMbEnvelopeBuffer.rx_protocol_error++;
+    uint8_t _protocol = (rxBuffer[4] >> 4) & 0x07; // check protocol
+    if (doLua() && // only check if InitMavlink() called
+        _protocol != CRSF_MBENVELOPE_PROTOCOL_UNKNOWN && // for the moment be gentle
+        _protocol != protocol) {
+        rx_protocol_error++;
         return false;
     }
 
     uint8_t seq = rxBuffer[4] & 0x0F; // check sequence
-    if (crsfMbEnvelopeBuffer.rx_seq_last != UINT8_MAX) {
-        uint8_t expected_seq = crsfMbEnvelopeBuffer.rx_seq_last + 1;
+    if (rx_seq_last != UINT8_MAX) {
+        uint8_t expected_seq = rx_seq_last + 1;
         if (expected_seq >= 16) expected_seq = 0;
         if (seq != expected_seq) {
-            crsfMbEnvelopeBuffer.rx_packets_missed++;
+            rx_packets_missed++;
         }
     }
 
-    crsfMbEnvelopeBuffer.rx_seq_last = seq;
-    crsfMbEnvelopeBuffer.rx_protocol_last = protocol;
-    crsfMbEnvelopeBuffer.rx_first_last = (rxBuffer[4] >> 7) & 0x01;
+    rx_seq_last = seq;
+    rx_protocol_last = _protocol;
+    rx_first_last = (rxBuffer[4] >> 7) & 0x01;
 
-    crsfMbEnvelopeBuffer.rx_packets_cnt++;
+    rx_packets_cnt++;
 
-    if (crsfMbEnvelopeBuffer.doLua()) {
+    if (doLua()) {
         for (uint16_t i = 0; i < rxBuffer[5]; i++) {
-            crsfMbEnvelopeBuffer.inputFifoPtr->push(rxBuffer[6 + i]);
-            crsfMbEnvelopeBuffer.rx_bytes_cnt++;
+            crsfInFifoPtr->push(rxBuffer[6 + i]);
+            rx_bytes_cnt++;
         }
     }
 
     // for the moment just forward it to usb
-    if (crsfMbEnvelopeBuffer.doVcp()) {
+    if (doVcp()) {
         crsfMbEnvelopeSendBuffer(&rxBuffer[6], rxBuffer[5]);
-        crsfMbEnvelopeBuffer.rx_data_len_error += rxBuffer[5];
+        rx_data_len_error += rxBuffer[5];
     }
 
     return true;
@@ -227,15 +227,15 @@ bool processCrsfMbEnvelopeFrame(uint8_t* rxBuffer, uint8_t rxBufferCount)
 
 //-- transmitting to Tx module
 
-uint8_t createCrsfMbEnvelopeFrame(uint8_t* frame)
+uint8_t CrsfMbEnvelope::createFrame(uint8_t* frame)
 {
     // give usb priority over lua
     DynamicFifo<uint8_t>* fifo;
-    if (crsfMbEnvelopeBuffer.doVcp()) {
-        fifo = crsfMbEnvelopeBuffer.usbRxFifoPtr;
+    if (doVcp()) {
+        fifo = usbInFifoPtr;
     } else
-    if (crsfMbEnvelopeBuffer.doLua()) {
-        fifo = crsfMbEnvelopeBuffer.outputFifoPtr;
+    if (doLua()) {
+        fifo = crsfOutFifoPtr;
     } else {
         return 0; // hm, doesn't do the correct thing, scheduler should not let happen though
     }
@@ -272,11 +272,11 @@ const uint8_t weight[3] = {8, 1, 1};
 static uint8_t waited[3] = {0, 0, 0};
 
     // give usb priority over lua
-    if (crsfMbEnvelopeBuffer.doVcp()) {
-        do1 = crsfMbEnvelopeBuffer.usbRxFifoPtr->size() > 0;
+    if (crsfMbEnvelope.doVcp()) {
+        do1 = crsfMbEnvelope.usbInFifoPtr->size() > 0;
     } else
-    if (crsfMbEnvelopeBuffer.doLua()) {
-        do1 = crsfMbEnvelopeBuffer.outputFifoPtr->size() > 0;
+    if (crsfMbEnvelope.doLua()) {
+        do1 = crsfMbEnvelope.crsfOutFifoPtr->size() > 0;
     } else {
         return (do2) ? CRSF_TASK_OUTPUT_TELEMTRY_BUFFER : CRSF_TASK_DEFAULT;  // resume normal operation, don't do 0
     }

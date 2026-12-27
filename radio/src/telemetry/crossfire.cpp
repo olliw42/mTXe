@@ -398,7 +398,7 @@ void processCrossfireTelemetryFrame(uint8_t module, uint8_t* rxBuffer,
 //OW============
     case 0x82: // MB ENVELOPE
       if (rxBuffer[3] == 0x66) {
-        processCrsfMbEnvelopeFrame(rxBuffer, rxBufferCount);
+        crsfMbEnvelope.processFrame(rxBuffer, rxBufferCount);
         break;
       } // fall through if not 0x82 0x66, important so that pushTelemetryDataToQueues() is called
 //OWEND========

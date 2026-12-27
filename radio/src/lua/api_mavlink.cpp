@@ -250,22 +250,22 @@ uint8_t c = 0;
 static fmav_message_t msg = {};
 static fmav_status_t status = {};
 
-    if (!crsfMbEnvelopeBuffer.inputEnabled()) { // inputFifoFifo not available
+    if (!crsfMbEnvelope.inputEnabled()) { // inputFifoFifo not available
         lua_pushnil(L);
         return 1;
     }
 
-    int available = crsfMbEnvelopeBuffer.inputSize();
+    int available = crsfMbEnvelope.inputSize();
     for (int i = 1; i <= available; i++) {
-        crsfMbEnvelopeBuffer.inputPop(c);
+        crsfMbEnvelope.inputPop(c);
 
         // can return RESULT_NONE, RESULT_HAS_HEADER, RESULT_MSGID_UNKNOWN, RESULT_CRC_ERROR, RESULT_OK
         int8_t res = fmav_parse_to_msg(&msg, &status, c);
 
-        if (res == FASTMAVLINK_PARSE_RESULT_OK && crsfMbEnvelopeBuffer.AcceptMavlinkMessage(msg.msgid)) {
+        if (res == FASTMAVLINK_PARSE_RESULT_OK && crsfMbEnvelope.AcceptMavlinkMessage(msg.msgid)) {
             res = 1;
         } else
-        if (res == FASTMAVLINK_PARSE_RESULT_MSGID_UNKNOWN && crsfMbEnvelopeBuffer.AcceptMavlinkMessage(msg.msgid)) {
+        if (res == FASTMAVLINK_PARSE_RESULT_MSGID_UNKNOWN && crsfMbEnvelope.AcceptMavlinkMessage(msg.msgid)) {
             res = -1;
         } else {
             continue; // no complete frame, or do not accept message
@@ -514,7 +514,7 @@ size_t frameLen = 0;
 // false: not enough space in output FIFO, or incorrect parameter(s)
 static int luaMavlinkPush(lua_State* L)
 {
-    if (!crsfMbEnvelopeBuffer.outputEnabled()) { // outputFifoPtr not available
+    if (!crsfMbEnvelope.outputEnabled()) { // outputFifoPtr not available
         lua_pushnil(L);
         return 1;
     }
@@ -546,25 +546,25 @@ static int luaMavlinkPush(lua_State* L)
     size_t len;
     if (nargs == 5) {
         uint8_t data[300];
-        if (!_mavlink_encode_frame(L, data, &len) || !crsfMbEnvelopeBuffer.outputHasSpace(len)) {
+        if (!_mavlink_encode_frame(L, data, &len) || !crsfMbEnvelope.outputHasSpace(len)) {
             lua_pushboolean(L, false);
             return 1;
         }
         for (size_t i = 0; i < len; i++) {
-            crsfMbEnvelopeBuffer.outputPush(data[i]);
+            crsfMbEnvelope.outputPush(data[i]);
         }
     } else {
         const uint8_t* data = (const uint8_t*)luaL_checklstring(L, 1, &len);
-        if (!crsfMbEnvelopeBuffer.outputHasSpace(len)) {
+        if (!crsfMbEnvelope.outputHasSpace(len)) {
             lua_pushboolean(L, false);
             return 1;
         }
         for (size_t i = 0; i < len; i++) {
-            crsfMbEnvelopeBuffer.outputPush(data[i]);
+            crsfMbEnvelope.outputPush(data[i]);
         }
     }
 
-    crsfMbEnvelopeBuffer.setDestination(internal ? 0 : TELEMETRY_ENDPOINT_SPORT);
+    crsfMbEnvelope.setDestination(internal ? 0 : TELEMETRY_ENDPOINT_SPORT);
 
     lua_pushboolean(L, true);
     return 1;
@@ -578,17 +578,17 @@ static int luaMavlinkPush(lua_State* L)
 static int luaMavlinkStats(lua_State* L)
 {
     lua_newtable(L);
-    lua_pushinteger(L, crsfMbEnvelopeBuffer.rx_packets_cnt);
+    lua_pushinteger(L, crsfMbEnvelope.rx_packets_cnt);
     lua_setfield(L, -2, "rx_packets_cnt");
-    lua_pushinteger(L, crsfMbEnvelopeBuffer.rx_bytes_cnt);
+    lua_pushinteger(L, crsfMbEnvelope.rx_bytes_cnt);
     lua_setfield(L, -2, "rx_bytes_cnt");
-    lua_pushinteger(L, crsfMbEnvelopeBuffer.rx_frame_len_error);
+    lua_pushinteger(L, crsfMbEnvelope.rx_frame_len_error);
     lua_setfield(L, -2, "frame_len_err");
-    lua_pushinteger(L, crsfMbEnvelopeBuffer.rx_payload_len_error);
+    lua_pushinteger(L, crsfMbEnvelope.rx_payload_len_error);
     lua_setfield(L, -2, "payload_len_err");
-    lua_pushinteger(L, crsfMbEnvelopeBuffer.rx_data_len_error);
+    lua_pushinteger(L, crsfMbEnvelope.rx_data_len_error);
     lua_setfield(L, -2, "data_len_err");
-    lua_pushinteger(L, crsfMbEnvelopeBuffer.rx_packets_missed);
+    lua_pushinteger(L, crsfMbEnvelope.rx_packets_missed);
     lua_setfield(L, -2, "packets_missed");
     return 1;
 }
@@ -596,13 +596,13 @@ static int luaMavlinkStats(lua_State* L)
 
 static int luaMavlinkResetStats(lua_State* L)
 {
-    crsfMbEnvelopeBuffer.rx_packets_cnt = 0;
-    crsfMbEnvelopeBuffer.rx_bytes_cnt = 0;
-    crsfMbEnvelopeBuffer.rx_frame_len_error = 0;
-    crsfMbEnvelopeBuffer.rx_payload_len_error = 0;
-    crsfMbEnvelopeBuffer.rx_data_len_error = 0;
-    crsfMbEnvelopeBuffer.rx_packets_missed = 0;
-    crsfMbEnvelopeBuffer.inputClear();
+    crsfMbEnvelope.rx_packets_cnt = 0;
+    crsfMbEnvelope.rx_bytes_cnt = 0;
+    crsfMbEnvelope.rx_frame_len_error = 0;
+    crsfMbEnvelope.rx_payload_len_error = 0;
+    crsfMbEnvelope.rx_data_len_error = 0;
+    crsfMbEnvelope.rx_packets_missed = 0;
+    crsfMbEnvelope.inputClear();
     return 0;
 }
 
@@ -615,17 +615,17 @@ static int luaMavlinkPopPacket(lua_State * L)
 {
 uint8_t data = 0;
 
-    if (!crsfMbEnvelopeBuffer.inputEnabled()) { // inputFifoFifo not available
+    if (!crsfMbEnvelope.inputEnabled()) { // inputFifoFifo not available
         lua_pushnil(L);
         return 1;
     }
 
-    int length = crsfMbEnvelopeBuffer.inputSize();
+    int length = crsfMbEnvelope.inputSize();
     if (length > 286) length = 286; // don't let it become too large
     if (length > 0) {
         lua_newtable(L);
         for (int i = 1; i <= length; i++) {
-            crsfMbEnvelopeBuffer.inputPop(data);
+            crsfMbEnvelope.inputPop(data);
             lua_pushinteger(L, i);
             lua_pushinteger(L, data);
             lua_settable(L, -3); // lua_pushinteger(L, data); lua_rawseti(L, -2, i); instead ??
@@ -639,7 +639,7 @@ uint8_t data = 0;
 
 static int luaMavlinkPushPacket(lua_State* L)
 {
-    if (!crsfMbEnvelopeBuffer.outputEnabled()) { // outputFifoPtr not available
+    if (!crsfMbEnvelope.outputEnabled()) { // outputFifoPtr not available
         lua_pushnil(L);
         return 1;
     }
@@ -657,16 +657,16 @@ static int luaMavlinkPushPacket(lua_State* L)
     }
     luaL_checktype(L, 1, LUA_TTABLE);
     int length = luaL_len(L, 1);
-    if (!crsfMbEnvelopeBuffer.outputHasSpace(length)) {
+    if (!crsfMbEnvelope.outputHasSpace(length)) {
         lua_pushboolean(L, false);
         return 1;
     }
     for (int i = 0; i < length; i++) {
         lua_rawgeti(L, 1, i + 1);
-        crsfMbEnvelopeBuffer.outputPush(luaL_checkinteger(L, -1));
+        crsfMbEnvelope.outputPush(luaL_checkinteger(L, -1));
         // lua_pop(L, 1); // needed or not? advised to use but not necessary ??
     }
-    crsfMbEnvelopeBuffer.setDestination(internal ? 0 : TELEMETRY_ENDPOINT_SPORT);
+    crsfMbEnvelope.setDestination(internal ? 0 : TELEMETRY_ENDPOINT_SPORT);
     lua_pushboolean(L, true);
     return 1;
 }
@@ -709,7 +709,7 @@ static int luaMavlinkInit(lua_State* L)
         return 1;
     }
 
-    if (!crsfMbEnvelopeBuffer.InitMavlink(rx_buf_size, tx_buf_size)) {
+    if (!crsfMbEnvelope.InitMavlink(rx_buf_size, tx_buf_size)) {
         lua_pushboolean(L, false);
         return 1;
     }
@@ -740,7 +740,7 @@ static int luaMavlinkRegisterMessage(lua_State* L)
     uint32_t msgid = (uint32_t)luaL_checkinteger(L, -1);
     lua_pop(L, 1);
 
-    bool res = crsfMbEnvelopeBuffer.RegisterMavlinkMessage(msgid);
+    bool res = crsfMbEnvelope.RegisterMavlinkMessage(msgid);
 
     lua_pushboolean(L, res);
     return 1;

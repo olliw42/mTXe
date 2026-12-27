@@ -33,7 +33,7 @@ void crsfMbEnvelopeSetSerialDriver(void* ctx, const etx_serial_driver_t* drv);
 void crsfMbEnvelopeWakeup();
 
 
-// CrsfMbEnvelopeBuffer class
+// CrsfMbEnvelope class
 
 #define CRSF_MBENVELOPE_USB_RX_FIFO_SIZE  2048 // MissionPlanner is rude
 
@@ -50,7 +50,7 @@ enum CrsfMbEnevelopeProtocol {
 };
 
 
-class CrsfMbEnvelopeBuffer {
+class CrsfMbEnvelope {
   public:
     // mimic destination of outputTelemetryBuffer, is that needed??
     void setDestination(uint8_t _destination)
@@ -82,34 +82,34 @@ class CrsfMbEnvelopeBuffer {
 
     //-- The buffers
 
-    ~CrsfMbEnvelopeBuffer() {
-        if (usbRxFifoPtr) delete usbRxFifoPtr;
-        if (inputFifoPtr) delete inputFifoPtr;
-        if (outputFifoPtr) delete outputFifoPtr;
+    ~CrsfMbEnvelope() {
+        if (usbInFifoPtr) delete usbInFifoPtr;
+        if (crsfInFifoPtr) delete crsfInFifoPtr;
+        if (crsfOutFifoPtr) delete crsfOutFifoPtr;
     }
 
-    DynamicFifo<uint8_t>* usbRxFifoPtr = nullptr;
-    //Fifo<uint8_t, CRSF_MBENVELOPE_USB_RX_FIFO_SIZE>* usbRxFifoPtr = nullptr;
+    DynamicFifo<uint8_t>* usbInFifoPtr = nullptr;
+    //Fifo<uint8_t, CRSF_MBENVELOPE_USB_RX_FIFO_SIZE>* usbInFifoPtr = nullptr;
 
-    DynamicFifo<uint8_t>* inputFifoPtr = nullptr;
-    DynamicFifo<uint8_t>* outputFifoPtr = nullptr;
+    DynamicFifo<uint8_t>* crsfInFifoPtr = nullptr;
+    DynamicFifo<uint8_t>* crsfOutFifoPtr = nullptr;
 
     uint32_t rx_fifo_size = 0;
     uint32_t tx_fifo_size = 0;
 
-    bool doLua() { return (inputFifoPtr && outputFifoPtr); }
-    bool doVcp() { return (usbRxFifoPtr && usbPluggedInVCPMode()); }
+    bool doLua() { return (crsfInFifoPtr && crsfOutFifoPtr); }
+    bool doVcp() { return (usbInFifoPtr && usbPluggedInVCPMode()); }
 
-    // used in lua api
+    // LUA Api
 
-    bool inputEnabled() { return (inputFifoPtr); }
-    uint32_t inputSize() { return (inputFifoPtr) ? inputFifoPtr->size() : 0; }
-    bool inputPop(uint8_t& b) { return  (inputFifoPtr) ? inputFifoPtr->pop(b) : false; }
-    void inputClear() { if (inputFifoPtr) inputFifoPtr->clear(); }
+    bool inputEnabled() { return (crsfInFifoPtr); }
+    uint32_t inputSize() { return (crsfInFifoPtr) ? crsfInFifoPtr->size() : 0; }
+    bool inputPop(uint8_t& b) { return  (crsfInFifoPtr) ? crsfInFifoPtr->pop(b) : false; }
+    void inputClear() { if (crsfInFifoPtr) crsfInFifoPtr->clear(); }
 
-    bool outputEnabled() { return (outputFifoPtr); }
-    bool outputHasSpace(uint32_t n) { return (outputFifoPtr) ? outputFifoPtr->hasSpace(n) : 0; }
-    void outputPush(uint8_t d) { if (outputFifoPtr) outputFifoPtr->push(d); }
+    bool outputEnabled() { return (crsfOutFifoPtr); }
+    bool outputHasSpace(uint32_t n) { return (crsfOutFifoPtr) ? crsfOutFifoPtr->hasSpace(n) : 0; }
+    void outputPush(uint8_t d) { if (crsfOutFifoPtr) crsfOutFifoPtr->push(d); }
 
     //-- Envelope stuff
 
@@ -126,13 +126,17 @@ class CrsfMbEnvelopeBuffer {
 
     bool RegisterMavlinkMessage(uint32_t _msg_id);
     bool AcceptMavlinkMessage(uint32_t _msg_id);
+
+    // called in telemetry/crossfire.cpp  processCrossfireTelemetryFrame()
+
+    bool processFrame(uint8_t* rxBuffer, uint8_t rxBufferCount);
+
+    // called in pulses/crossfire.cpp  setupPulsesCrossfire()
+
+    uint8_t createFrame(uint8_t* frame);
 };
 
-extern CrsfMbEnvelopeBuffer crsfMbEnvelopeBuffer;
-
-
-// called in telemetry/crossfire.cpp  processCrossfireTelemetryFrame()
-bool processCrsfMbEnvelopeFrame(uint8_t* rxBuffer, uint8_t rxBufferCount);
+extern CrsfMbEnvelope crsfMbEnvelope;
 
 
 // called in pulses/crossfire.cpp  setupPulsesCrossfire()
@@ -143,8 +147,6 @@ enum CrsfTask {
 };
 
 CrsfTask selectCrsfTask(bool do1, bool do2, bool do3);
-
-uint8_t createCrsfMbEnvelopeFrame(uint8_t* frame);
 
 
 #endif
