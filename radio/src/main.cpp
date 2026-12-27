@@ -94,10 +94,42 @@ void openUsbMenu()
     setSelectedUsbMode(USB_MASS_STORAGE_MODE);
   });
 #if defined(USB_SERIAL)
-  _usbMenu->addLine(STR_USB_SERIAL, [] {
-    TRACE("USB serial");
+//OW
+//  _usbMenu->addLine(STR_USB_SERIAL, [] {
+//    TRACE("USB serial");
+//    setSelectedUsbMode(USB_SERIAL_MODE);
+//  });
+  int serial_mode = serialGetMode(SP_VCP);
+  if (serial_mode == UART_MODE_CRSF_MBENVELEOPE) {
+    serial_mode = UART_MODE_CLI;
+  }
+  char s[64];
+  if (serial_mode >= 0 && serial_mode <= UART_MODE_MAX) {
+    strcpy(s, "USB ");
+    strcat(s, STR_AUX_SERIAL_MODES[serial_mode]);
+    strcat(s, " (VCP)");
+    _usbMenu->addLine(s, [=] {
+      TRACE(s);
+      serialSetMode(SP_VCP, serial_mode);
+      setSelectedUsbMode(USB_SERIAL_MODE);
+    });
+  } else {
+    strcpy(s, STR_USB_SERIAL);
+    _usbMenu->addLine(STR_USB_SERIAL, [] {
+      TRACE("USB serial");
+      setSelectedUsbMode(USB_SERIAL_MODE);
+    });
+  }
+  // show Crsf
+  strcpy(s, "USB ");
+  strcat(s, STR_AUX_SERIAL_MODES[UART_MODE_CRSF_MBENVELEOPE]);
+  strcat(s, " (VCP)");
+  _usbMenu->addLine(s, [] {
+    TRACE(s);
+    serialSetMode(SP_VCP, UART_MODE_CRSF_MBENVELEOPE);
     setSelectedUsbMode(USB_SERIAL_MODE);
   });
+//OWEND
 #endif
 }
 

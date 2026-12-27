@@ -567,6 +567,10 @@ bool isSerialModeAvailable(uint8_t port_nr, int mode)
     return false;
 #endif
 
+//OW
+  if (mode == UART_MODE_CRSF_MBENVELEOPE && port_nr != SP_VCP) return false; // only support VCP momentarily
+//OWEND
+
   auto p = serialGetModePort(mode);
   if (p >= 0 && p != port_nr) return false;
   return true;
