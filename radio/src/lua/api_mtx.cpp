@@ -700,11 +700,11 @@ static int luaMavlinkInit(lua_State* L)
     int tx_buf_size = lua_tointeger(L, 2);
     //todo int rx_id_table_size = (nargs == 3) ? lua_tointeger(L, 3) : -1;
 
-    if (rx_buf_size < 512 || rx_buf_size > 8192) { // min: 512, max: 8192
+    if (rx_buf_size < CRSF_MBENVELOPE_LUA_FIFO_MIN_SIZE || rx_buf_size > CRSF_MBENVELOPE_LUA_FIFO_MAX_SIZE) { // min: 512, max: 8192
         lua_pushboolean(L, false);
         return 1;
     }
-    if (tx_buf_size < 512 || tx_buf_size > 8192) { // min: 512, max: 8192
+    if (tx_buf_size < CRSF_MBENVELOPE_LUA_FIFO_MIN_SIZE || tx_buf_size > CRSF_MBENVELOPE_LUA_FIFO_MAX_SIZE) { // min: 512, max: 8192
         lua_pushboolean(L, false);
         return 1;
     }
