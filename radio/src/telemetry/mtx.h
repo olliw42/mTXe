@@ -65,7 +65,7 @@ class CrsfMbEnvelope {
 
     uint8_t destination = TELEMETRY_ENDPOINT_NONE;
 
-    //-- stats
+    //-- Stats
 
     uint32_t rx_frame_len_error = 0;
     uint32_t rx_payload_len_error = 0;
@@ -79,6 +79,10 @@ class CrsfMbEnvelope {
     uint8_t rx_seq_last = UINT8_MAX; // unknown
     uint8_t rx_protocol_last = UINT8_MAX; // unknown
     uint8_t rx_first_last = UINT8_MAX; // unknown
+
+    //-- Envelope stuff
+
+    uint8_t protocol = UINT8_MAX; // unknown, not set
 
     //-- The buffers
 
@@ -102,18 +106,14 @@ class CrsfMbEnvelope {
 
     // LUA Api
 
-    bool inputEnabled() { return (crsfInFifoPtr); }
-    uint32_t inputSize() { return (crsfInFifoPtr) ? crsfInFifoPtr->size() : 0; }
-    bool inputPop(uint8_t& b) { return  (crsfInFifoPtr) ? crsfInFifoPtr->pop(b) : false; }
-    void inputClear() { if (crsfInFifoPtr) crsfInFifoPtr->clear(); }
+    bool luaInEnabled() { return (crsfInFifoPtr); }
+    uint32_t luaInSize() { return (crsfInFifoPtr) ? crsfInFifoPtr->size() : 0; }
+    bool luaInPop(uint8_t& b) { return  (crsfInFifoPtr) ? crsfInFifoPtr->pop(b) : false; }
+    void luaInClear() { if (crsfInFifoPtr) crsfInFifoPtr->clear(); }
 
-    bool outputEnabled() { return (crsfOutFifoPtr); }
-    bool outputHasSpace(uint32_t n) { return (crsfOutFifoPtr) ? crsfOutFifoPtr->hasSpace(n) : 0; }
-    void outputPush(uint8_t d) { if (crsfOutFifoPtr) crsfOutFifoPtr->push(d); }
-
-    //-- Envelope stuff
-
-    uint8_t protocol = UINT8_MAX; // unknown, not set
+    bool luaOutEnabled() { return (crsfOutFifoPtr); }
+    bool luaOutHasSpace(uint32_t n) { return (crsfOutFifoPtr) ? crsfOutFifoPtr->hasSpace(n) : 0; }
+    void luaOutPush(uint8_t d) { if (crsfOutFifoPtr) crsfOutFifoPtr->push(d); }
 
     //-- MAVLink
 
